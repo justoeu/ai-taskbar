@@ -83,12 +83,20 @@ public struct UpdatesConfig: Codable, Sendable, Equatable {
     /// Defaults to false → only stable releases trigger update offers.
     public var includePrereleases: Bool = false
 
+    /// When true (default), the app asks the CLIs' public release feeds
+    /// (npm registry, GitHub, Meta's Muse channel) for their newest version,
+    /// at most every 6 h, to flag an outdated CLI. Installed versions are read
+    /// from disk either way; false only stops the network lookups.
+    public var checkCLIVersions: Bool = true
+
     public init(enabled: Bool = true,
                 ownerRepo: String = "justoeu/ai-taskbar",
-                includePrereleases: Bool = false) {
+                includePrereleases: Bool = false,
+                checkCLIVersions: Bool = true) {
         self.enabled = enabled
         self.ownerRepo = ownerRepo
         self.includePrereleases = includePrereleases
+        self.checkCLIVersions = checkCLIVersions
     }
 
     public init(from decoder: Decoder) throws {
@@ -96,12 +104,14 @@ public struct UpdatesConfig: Codable, Sendable, Equatable {
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         ownerRepo = try c.decodeIfPresent(String.self, forKey: .ownerRepo) ?? "justoeu/ai-taskbar"
         includePrereleases = try c.decodeIfPresent(Bool.self, forKey: .includePrereleases) ?? false
+        checkCLIVersions = try c.decodeIfPresent(Bool.self, forKey: .checkCLIVersions) ?? true
     }
 
     enum CodingKeys: String, CodingKey {
         case enabled
         case ownerRepo = "owner_repo"
         case includePrereleases = "include_prereleases"
+        case checkCLIVersions = "check_cli_versions"
     }
 }
 

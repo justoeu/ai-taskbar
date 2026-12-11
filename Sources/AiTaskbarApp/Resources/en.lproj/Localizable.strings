@@ -85,7 +85,7 @@
 "about_macroscopic" = "The menu-bar % is the highest utilization among the cards you keep open";
 "about_credentials" = "Credentials: Claude Code's Keychain item, ~/.codex/auth.json and API keys encrypted in config.toml";
 "about_security" = "Config, cache and history files are user-only (0600)";
-"about_network" = "No telemetry: the app only talks to the providers' own APIs, consoles and status pages, and GitHub for updates";
+"about_network" = "No telemetry: the app only talks to the providers' own APIs, consoles and status pages, GitHub for updates, and the CLIs' public release feeds (npm, GitHub, Meta) for their newest version";
 "about_built_with" = "Built with SwiftUI · MIT-licensed";
 // %@ = name extracted from the Developer ID certificate that signed the binary.
 "about_developer_fmt" = "Developed by %@";
@@ -505,3 +505,14 @@
 "account_switcher_accessibility_fmt" = "Account %1$@, %2$ld of %3$ld";
 "account_all_label" = "All";
 "claude_accounts_changed_banner" = "Claude accounts changed on this Mac. Relaunch to show them.";
+
+// CLI versions (docs/SDD-cli-versions.md)
+"cli_versions_title" = "Installed CLIs";
+"cli_update_available_fmt" = "%@ available";
+"cli_up_to_date" = "Up to date";
+"cli_update_command_fmt" = "A newer version is published. Update with: %@";
+"cli_copy_update_command_fmt" = "Copy the update command: %@";
+"cli_update_no_command" = "A newer version is published. Update it the way you installed it.";
+"cli_updates_itself" = "A newer version is published. This CLI updates itself the next time it runs.";
+"settings_updates_cli_versions" = "Check for newer CLI versions";
+"settings_updates_cli_versions_help" = "Asks npm, GitHub and Meta, at most every 6 hours, for the newest version of the installed CLIs (Claude Code, Codex, Gemini CLI, Muse, opencode). Installed versions are read from disk either way.";

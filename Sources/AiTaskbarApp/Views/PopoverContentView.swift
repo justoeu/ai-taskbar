@@ -19,6 +19,7 @@ public struct PopoverContentView: View {
     @EnvironmentObject var claudeAccountWatcher: ClaudeAccountWatcher
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @EnvironmentObject var updates: UpdateChecker
+    @EnvironmentObject var cliVersions: CLIVersionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Drives the opacity dissolve when the popover opens.
     @State private var hasAppeared = false
@@ -42,6 +43,7 @@ public struct PopoverContentView: View {
         isOpenHandled = true
         store.isPopoverPresented = true
         claudeAccountWatcher.check()
+        cliVersions.refresh()
         // An accessory app is not activated by opening its
         // menu-bar window, so keys (Esc) would go to the
         // previous app. Activate, then listen for Esc.
@@ -172,7 +174,8 @@ public struct PopoverContentView: View {
                                             analyticsStore.targetVendor = vendorId
                                             overlay = .analytics
                                         },
-                                        group: group
+                                        group: group,
+                                        cliVersions: cliVersions
                                     )
                                     .id(group.vendor)
                                 }
@@ -249,7 +252,8 @@ public struct PopoverContentView: View {
                 case .about:
                     AboutView(
                         onDone: { self.overlay = nil },
-                        onQuit: onQuit
+                        onQuit: onQuit,
+                        cliVersions: cliVersions
                     )
                     .transition(overlayTransition)
                 case .settings:

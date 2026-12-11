@@ -1,0 +1,75 @@
+# SDD — Installed CLI versions and update hints
+
+Status: implemented (2026-12-10).
+
+## 1. Goal
+
+Several cards read a vendor's CLI (credentials, local usage records). The app
+now shows which version of each CLI is installed and flags when a newer one is
+published, with the command that upgrades it. It never runs a CLI and never
+upgrades one itself.
+
+## 2. CLIs covered
+
+| CLI | Card | Installed version (disk only) | Newest version |
+|---|---|---|---|
+| Claude Code | Claude | `ClaudeCLIVersion` (launcher symlink, versions folder, cask, npm); channel = `~/.claude/settings.json` `autoUpdatesChannel` (`latest`/`stable`, only key decoded) | npm dist-tag of that channel, `@anthropic-ai/claude-code` |
+| Codex CLI | OpenAI | npm `@openai/codex/package.json` or Homebrew cask `codex` | npm `latest` |
+| Gemini CLI | Gemini | npm `@google/gemini-cli/package.json` or formula `gemini-cli` | npm `latest` |
+| Muse | Meta | `~/.local/bin/.muse-version` (launcher dir; `muse` must exist); channel from `.muse-release-info.json` | `GET api.meta.ai/muse-code/channels/<channel>` (public, the launcher's own feed) |
+| Grok CLI | xAI | `~/.grok/version.json` `version` (`~/.grok/bin/grok` must exist) | same file's `stable_version` (the CLI's own check; no network) |
+| opencode | About only (client of several vendors) | npm `opencode-ai` or formula `opencode`; else the install script's `~/.opencode/bin/opencode` + last `message="cli starting" version=` line of `~/.local/share/opencode/log/opencode.log` (tail, 1 MiB windows, ≤ 8 MiB) | GitHub `anomalyco/opencode` `releases/latest` — the npm package stopped at 1.x while the binary is 2.x |
+
+npm roots searched: each prefix (`/opt/homebrew`, `/usr/local`) `lib/node_modules`,
+`~/.npm-global`, `~/.local`, bun's global folder and every nvm Node version.
+With npm and Homebrew copies both present the newer is reported (which one is
+first on `PATH` is not knowable from here).
+
+**Antigravity (`agy`) is not covered:** it leaves no version file (its log
+names the embedded language server, not the CLI) and has no public feed.
+
+## 3. Rules
+
+- **Never execute a CLI.** Muse's launcher updates itself over the network
+  when started; `--version` is a side-effecting, slow way to read a number on
+  disk.
+- **Version text is validated** (`CLIVersionText.normalized`): digit first,
+  then `[0-9A-Za-z.+-]`, ≤ 64 chars, leading `v` dropped. Files over 4 MiB,
+  non-regular files and malformed JSON read as "not installed".
+- **Fixed public hosts, no credentials:** `registry.npmjs.org`,
+  `api.github.com`, `api.meta.ai`. Package, repo and channel names are
+  re-validated before a URL is built. Reads are bounded (`sendBounded`: npm
+  512 KiB, GitHub 2 MiB, Muse 64 KiB; same-origin redirects only).
+- **Comparison:** `Semver.isNewer(latest, than: installed)`. A build ahead of
+  its channel (Claude Code `next`, a Codex alpha) is not "outdated". Muse's
+  `-R<build>` suffix compares as a SemVer prerelease (numeric build).
+- **Cadence:** installed versions are re-read every time the popover opens
+  (off the main actor). Each feed is asked at most every 6 h; the attempt is
+  recorded before the request, so a failing feed is not retried on every
+  open, and a failure keeps the last answer. Answers and attempt dates are
+  kept in `UserDefaults` per feed (`cacheKey`, e.g. `npm:@openai/codex@latest`)
+  so a relaunch burst does not re-ask GitHub (60/h unauthenticated, shared
+  with the app's own update check) and a channel switch is due at once.
+- `[updates] check_cli_versions = false` stops the network lookups only;
+  installed versions still show, and so does Grok's self-reported newest.
+
+## 4. UI
+
+- Each vendor card (expanded) lists its CLI under the cost footer: name,
+  installed version, then either a check mark (up to date) or
+  "`<version>` available" in orange with a button copying the upgrade command
+  (`claude update`, `npm install -g …@latest` or `brew upgrade …` per install
+  source, `opencode upgrade`). Muse says it updates itself on its next run;
+  Grok has no documented command, so none is offered.
+- About lists every installed CLI, opencode included.
+
+## 5. Code
+
+- `AiTaskbarCore/CLI/CLITool.swift` — tools, install, status, sources, validation.
+- `AiTaskbarCore/CLI/CLIInstalledVersionReader.swift` — disk reads.
+- `AiTaskbarCore/CLI/CLILatestVersionFetcher.swift` — feeds + wire types.
+- `AiTaskbarApp/ViewModels/CLIVersionStore.swift` — cadence and cache.
+- `AiTaskbarApp/Views/CLIVersionsView.swift` — card footer, About section.
+- Tests: `CLIVersionModelTests`, `CLIInstalledVersionReaderTests`,
+  `CLILatestVersionFetcherTests` (golden fixtures in `Fixtures.swift`,
+  measured 2026-12-10), `CLIVersionStoreTests`.
