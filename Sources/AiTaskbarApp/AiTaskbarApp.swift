@@ -105,7 +105,8 @@ struct AiTaskbarApp: App {
     var body: some Scene {
         MenuBarExtra {
             PopoverContentView(
-                onQuit: { NSApplication.shared.terminate(nil) }
+                onQuit: { NSApplication.shared.terminate(nil) },
+                cliVersions: cliVersions
             )
             .environmentObject(store)
             .environmentObject(statusStore)
@@ -113,7 +114,6 @@ struct AiTaskbarApp: App {
             .environmentObject(cost)
             .environmentObject(analyticsStore)
             .environmentObject(updates)
-            .environmentObject(cliVersions)
             .environmentObject(configWatcher)
             .environmentObject(claudeAccountWatcher)
             .environmentObject(settingsViewModel)

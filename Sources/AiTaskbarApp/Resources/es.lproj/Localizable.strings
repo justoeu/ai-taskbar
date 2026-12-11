@@ -84,7 +84,7 @@
 "about_macroscopic" = "El % de la barra de menús es la mayor utilización entre las tarjetas que mantienes abiertas";
 "about_credentials" = "Credenciales: el ítem de Claude Code en el Llavero, ~/.codex/auth.json y claves de API cifradas en config.toml";
 "about_security" = "Config, caché e historial son solo del usuario (0600)";
-"about_network" = "Sin telemetría: la app solo habla con las APIs, consolas y páginas de estado de los propios proveedores, con GitHub para actualizaciones y con los feeds públicos de versiones de las CLI (npm, GitHub, Meta)";
+"about_network" = "Sin telemetría: la app solo habla con las APIs, consolas y páginas de estado de los propios proveedores, con GitHub para actualizaciones y con los feeds públicos de versiones de las CLI (npm, Homebrew, GitHub, Meta)";
 "about_built_with" = "Construido con SwiftUI · Licencia MIT";
 // %@ = nombre extraído del certificado Developer ID que firmó el binario.
 "about_developer_fmt" = "Desarrollado por %@";
@@ -514,4 +514,4 @@
 "cli_update_no_command" = "Hay una versión más nueva. Actualízala del mismo modo en que la instalaste.";
 "cli_updates_itself" = "Hay una versión más nueva. Esta CLI se actualiza sola la próxima vez que se ejecute.";
 "settings_updates_cli_versions" = "Buscar versiones nuevas de las CLI";
-"settings_updates_cli_versions_help" = "Consulta npm, GitHub y Meta, como mucho cada 6 horas, por la versión más nueva de las CLI instaladas (Claude Code, Codex, Gemini CLI, Muse, opencode). Las versiones instaladas se leen del disco de todos modos.";
+"settings_updates_cli_versions_help" = "Consulta npm, Homebrew, GitHub y Meta, como mucho cada 6 horas, por la versión más nueva de las CLI instaladas (Claude Code, Codex, Gemini CLI, Muse, opencode). Las versiones instaladas se leen del disco de todos modos.";

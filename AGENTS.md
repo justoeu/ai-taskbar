@@ -554,8 +554,15 @@ package is stuck on 1.x), Meta's public Muse channel, Grok's own
 `CLIVersionStore` re-reads installed versions on every popover open and asks
 each feed at most every 6 h, keyed by `CLILatestSource.cacheKey` in
 `UserDefaults`, recording the attempt BEFORE the request (a failing feed is
-not retried per open; the last answer is kept). `[updates]
-check_cli_versions = false` stops only the lookups. A build ahead of its
+not retried per open; the last answer is kept). `[updates] enabled = false`
+or `check_cli_versions = false` stops only the lookups. The feed follows the
+INSTALL SOURCE: a Homebrew copy is compared with `formulae.brew.sh` (a cask
+lags npm; `brew upgrade` cannot install what Homebrew lacks), an npm copy
+with npm, opencode's install-script binary with GitHub. Claude Code's source
+is the location that holds `ClaudeCLIVersion`'s answer (versions folder →
+native, cask folder → Homebrew, manifest → npm). Symlinked files are
+followed; opencode's log is memoized by inode + size and only appended bytes
+are scanned. A build ahead of its
 channel is never "outdated". Antigravity is not covered (no version file, no
 feed) — do not guess it from the language-server version in its log.
 

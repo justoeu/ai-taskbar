@@ -59,6 +59,51 @@ struct CLIInstalledVersionReaderTests {
         #expect(reader.installation(of: .claudeCode)?.version == "2.1.340")
     }
 
+    @Test("Claude Code: the install source is where its version lives")
+    func claudeCodeSource() throws {
+        try folder(prefix.appendingPathComponent("Caskroom/claude-code/2.1.332"))
+        var found = reader.installation(of: .claudeCode)
+        #expect(found?.version == "2.1.332")
+        #expect(found?.source == .homebrew)
+        #expect(found?.updateCommand == "brew upgrade --cask claude-code")
+
+        try FileManager.default.removeItem(at: prefix.appendingPathComponent("Caskroom"))
+        try write(#"{"version":"2.1.300"}"#,
+                  to: prefix.appendingPathComponent("lib/node_modules/@anthropic-ai/claude-code/package.json"))
+        found = reader.installation(of: .claudeCode)
+        #expect(found?.version == "2.1.300")
+        #expect(found?.source == .npm)
+
+        #expect(reader.claudeSource(of: "9.9.9") == .vendorInstaller)
+        try write("", to: home.appendingPathComponent(".local/share/claude/versions/2.1.300"))
+        #expect(reader.claudeSource(of: "2.1.300") == .vendorInstaller)
+    }
+
+    @Test("a symlinked settings file (dotfiles) is followed")
+    func symlinkedSettings() throws {
+        try write("", to: home.appendingPathComponent(".local/share/claude/versions/2.1.340"))
+        let target = home.appendingPathComponent("dotfiles/claude-settings.json")
+        try write(#"{"autoUpdatesChannel":"stable"}"#, to: target)
+        let link = home.appendingPathComponent(".claude/settings.json")
+        try folder(link.deletingLastPathComponent())
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        #expect(reader.installation(of: .claudeCode)?.channel == "stable")
+    }
+
+    @Test("a symlinked version file is followed; a link to a folder is not a file")
+    func symlinkedVersionFile() throws {
+        let root = home.appendingPathComponent(".grok")
+        try executable(root.appendingPathComponent("bin/grok"))
+        let target = home.appendingPathComponent("elsewhere/version.json")
+        try write(#"{"version":"1.0.104"}"#, to: target)
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("version.json"),
+                                                   withDestinationURL: target)
+        #expect(reader.installation(of: .grok)?.version == "1.0.104")
+        let dirLink = home.appendingPathComponent("dir-link")
+        try FileManager.default.createSymbolicLink(at: dirLink, withDestinationURL: home)
+        #expect(reader.readSmall(dirLink) == nil)
+    }
+
     // MARK: npm / Homebrew
 
     @Test("Codex from the global npm manifest")
@@ -160,6 +205,66 @@ struct CLIInstalledVersionReaderTests {
         #expect(reader.installation(of: .opencode) == nil)
         try FileManager.default.removeItem(at: log)
         #expect(reader.installation(of: .opencode) == nil)
+    }
+
+    @Test("opencode: a leftover packaged copy does not hide a newer script install, and vice versa")
+    func opencodeNewerWins() throws {
+        try write(#"{"version":"1.19.6"}"#,
+                  to: prefix.appendingPathComponent("lib/node_modules/opencode-ai/package.json"))
+        try executable(home.appendingPathComponent(".opencode/bin/opencode"))
+        try write(#"x message="cli starting" version=2.4.4 channel=latest"# + "\n",
+                  to: home.appendingPathComponent(".local/share/opencode/log/opencode.log"))
+        var found = reader.installation(of: .opencode)
+        #expect(found?.version == "2.4.4")
+        #expect(found?.source == .vendorInstaller)
+        #expect(found?.latestSource == .githubRelease(repo: "anomalyco/opencode"))
+
+        try folder(prefix.appendingPathComponent("Cellar/opencode/2.5.1"))
+        found = reader.installation(of: .opencode)
+        #expect(found?.version == "2.5.1")
+        #expect(found?.source == .homebrew)
+    }
+
+    @Test("opencode's log memo: only appended bytes are scanned, the last answer survives")
+    func opencodeLogMemo() throws {
+        let log = home.appendingPathComponent(".local/share/opencode/log/opencode.log")
+        try write(#"x message="cli starting" version=2.2.5 channel=latest"# + "\n", to: log)
+        let memo = OpencodeLogMemo()
+        #expect(memo.version(inLog: log) == "2.2.5")
+
+        // A long session pushes the start line far beyond the scan window.
+        let handle = try FileHandle(forWritingTo: log)
+        try handle.seekToEnd()
+        let filler = Data(String(repeating: "level=INFO message=\"tool\" k=v\n",
+                                 count: (CLIInstalledVersionReader.logWindowBytes * 10) / 30).utf8)
+        try handle.write(contentsOf: filler)
+        #expect(memo.version(inLog: log) == "2.2.5")
+        #expect(CLIInstalledVersionReader.lastStartVersion(inLog: log) == nil)
+
+        // A new start line is appended → found without a full rescan.
+        try handle.write(contentsOf: Data(#"y message="cli starting" version=2.4.4 channel=latest"#.utf8 + [0x0A]))
+        try handle.close()
+        #expect(memo.version(inLog: log) == "2.4.4")
+
+        // Rotation (a new, smaller file) → scanned again from the end.
+        try FileManager.default.removeItem(at: log)
+        try write(#"z message="cli starting" version=2.5.0 channel=latest"# + "\n", to: log)
+        #expect(memo.version(inLog: log) == "2.5.0")
+
+        try FileManager.default.removeItem(at: log)
+        #expect(memo.version(inLog: log) == nil)
+    }
+
+    @Test("a resume point inside the log scans from there, with an overlap")
+    func lastStartFromOffset() throws {
+        let log = home.appendingPathComponent("log.txt")
+        let first = #"a message="cli starting" version=1.0.0"# + "\n"
+        let second = #"b message="cli starting" version=2.0.0"# + "\n"
+        try write(first + second, to: log)
+        let afterFirst = UInt64(first.utf8.count)
+        #expect(CLIInstalledVersionReader.lastStartVersion(inLog: log, from: afterFirst) == "2.0.0")
+        let end = UInt64((first + second).utf8.count)
+        #expect(CLIInstalledVersionReader.lastStartVersion(inLog: log, from: end) == nil)
     }
 
     @Test("opencode from npm or Homebrew wins over the log")

@@ -82,6 +82,7 @@ public struct CLIInstallation: Equatable, Sendable, Codable {
     /// nothing to copy (Muse updates itself; Grok's command is undocumented).
     public var updateCommand: String? {
         switch (tool, source) {
+        case (.claudeCode, .homebrew): return "brew upgrade --cask claude-code"
         case (.claudeCode, _):        return "claude update"
         case (.codex, .homebrew):     return "brew upgrade --cask codex"
         case (.codex, _):             return "npm install -g @openai/codex@latest"
@@ -93,21 +94,31 @@ public struct CLIInstallation: Equatable, Sendable, Codable {
         }
     }
 
-    /// Where the newest published version is read from.
+    /// Where the newest published version is read from: the channel the
+    /// install actually upgrades from. A Homebrew copy is compared with
+    /// Homebrew (a cask can lag npm by a release, and `brew upgrade` cannot
+    /// install what Homebrew does not have yet), an npm copy with npm.
     public var latestSource: CLILatestSource {
         switch tool {
         case .claudeCode:
+            if source == .homebrew { return .homebrewCask("claude-code") }
             // Claude Code's two channels are npm dist-tags of the same name.
             let tag = channel == "stable" ? "stable" : "latest"
             return .npm(package: "@anthropic-ai/claude-code", distTag: tag)
         case .codex:
+            if source == .homebrew { return .homebrewCask("codex") }
             return .npm(package: "@openai/codex", distTag: "latest")
         case .geminiCLI:
+            if source == .homebrew { return .homebrewFormula("gemini-cli") }
             return .npm(package: "@google/gemini-cli", distTag: "latest")
         case .opencode:
-            // The npm `opencode-ai` package stopped at 1.x while the binary
-            // the installer and `opencode upgrade` fetch is on GitHub (2.x).
-            return .githubRelease(repo: "anomalyco/opencode")
+            switch source {
+            case .npm:      return .npm(package: "opencode-ai", distTag: "latest")
+            case .homebrew: return .homebrewFormula("opencode")
+            // The install script and `opencode upgrade` fetch GitHub
+            // releases (2.x), which the npm package (1.x) never received.
+            case .vendorInstaller: return .githubRelease(repo: "anomalyco/opencode")
+            }
         case .muse:
             return .museChannel(channel ?? CLIVersionText.defaultMuseChannel)
         case .grok:
@@ -120,6 +131,10 @@ public struct CLIInstallation: Equatable, Sendable, Codable {
 /// a fixed public host; nothing here is user-configurable.
 public enum CLILatestSource: Equatable, Sendable {
     case npm(package: String, distTag: String)
+    /// `formulae.brew.sh/api/cask/<name>.json` → `version`.
+    case homebrewCask(String)
+    /// `formulae.brew.sh/api/formula/<name>.json` → `versions.stable`.
+    case homebrewFormula(String)
     case githubRelease(repo: String)
     case museChannel(String)
     /// No lookup: the CLI recorded the value itself (nil = it never did).
@@ -131,6 +146,8 @@ public enum CLILatestSource: Equatable, Sendable {
     public var cacheKey: String? {
         switch self {
         case let .npm(package, tag):     return "npm:\(package)@\(tag)"
+        case let .homebrewCask(name):    return "brew-cask:\(name)"
+        case let .homebrewFormula(name): return "brew-formula:\(name)"
         case let .githubRelease(repo):   return "github:\(repo)"
         case let .museChannel(channel):  return "muse:\(channel)"
         case .selfReported:              return nil

@@ -28,6 +28,9 @@ public struct CLIInstalledVersionReader: Sendable {
 
     public let home: URL
     public let prefixes: [String]
+    /// How far opencode's log has been scanned; lives as long as the reader
+    /// (the app keeps one), so a popover open reads only what was appended.
+    let opencodeLog = OpencodeLogMemo()
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 prefixes: [String] = CLIInstalledVersionReader.defaultPrefixes) {
@@ -66,7 +69,20 @@ public struct CLIInstalledVersionReader: Sendable {
             .autoUpdatesChannel
         // Only the two documented channels; anything else follows `latest`.
         let known = channel.flatMap { ["latest", "stable"].contains($0) ? $0 : nil }
-        return CLIInstallation(tool: .claudeCode, version: version, source: .vendorInstaller, channel: known)
+        return CLIInstallation(tool: .claudeCode, version: version, source: claudeSource(of: version),
+                               channel: known)
+    }
+
+    /// Which install `ClaudeCLIVersion` reported, checked in its own order:
+    /// the native build (its versions folder has an entry of that name), a
+    /// Homebrew cask folder of that version, an npm manifest of that version.
+    /// The source picks the update command and the feed it is compared with.
+    func claudeSource(of version: String) -> CLIInstallSource {
+        let native = home.appendingPathComponent(".local/share/claude/versions").appendingPathComponent(version)
+        if FileManager.default.fileExists(atPath: native.path) { return .vendorInstaller }
+        if homebrewVersions(cask: "claude-code", formula: nil).contains(version) { return .homebrew }
+        if npmVersions("@anthropic-ai/claude-code").contains(version) { return .npm }
+        return .vendorInstaller
     }
 
     // MARK: - npm / Homebrew packages
@@ -90,20 +106,18 @@ public struct CLIInstalledVersionReader: Sendable {
         return roots
     }
 
-    private func npmVersion(_ package: String) -> String? {
-        npmRoots()
-            .compactMap { root -> String? in
-                let manifest = root.appendingPathComponent(package).appendingPathComponent("package.json")
-                guard let data = readSmall(manifest),
-                      let decoded = try? JSONDecoder().decode(PackageManifest.self, from: data) else { return nil }
-                return CLIVersionText.normalized(decoded.version)
-            }
-            .max(by: { Semver.isNewer($1, than: $0) })
+    private func npmVersions(_ package: String) -> [String] {
+        npmRoots().compactMap { root -> String? in
+            let manifest = root.appendingPathComponent(package).appendingPathComponent("package.json")
+            guard let data = readSmall(manifest),
+                  let decoded = try? JSONDecoder().decode(PackageManifest.self, from: data) else { return nil }
+            return CLIVersionText.normalized(decoded.version)
+        }
     }
 
     /// The newest version folder of a Homebrew cask (`Caskroom/<cask>/<v>`)
     /// or formula (`Cellar/<formula>/<v>`, revision `_N` dropped).
-    private func homebrewVersion(cask: String?, formula: String?) -> String? {
+    private func homebrewVersions(cask: String?, formula: String?) -> [String] {
         var folders: [URL] = []
         for prefix in prefixes {
             let base = URL(fileURLWithPath: prefix)
@@ -116,14 +130,17 @@ public struct CLIInstalledVersionReader: Sendable {
                 let bare = name.replacingOccurrences(of: #"_[0-9]+$"#, with: "", options: .regularExpression)
                 return CLIVersionText.normalized(bare)
             }
-            .max(by: { Semver.isNewer($1, than: $0) })
+    }
+
+    private static func newest(_ versions: [String]) -> String? {
+        versions.max(by: { Semver.isNewer($1, than: $0) })
     }
 
     /// npm and Homebrew can both hold a copy; the newer one is reported, since
     /// which comes first on `PATH` is not knowable from here.
     private func packaged(_ tool: CLITool, npm: String, cask: String?, formula: String?) -> CLIInstallation? {
-        let fromNpm = npmVersion(npm)
-        let fromBrew = homebrewVersion(cask: cask, formula: formula)
+        let fromNpm = Self.newest(npmVersions(npm))
+        let fromBrew = Self.newest(homebrewVersions(cask: cask, formula: formula))
         switch (fromNpm, fromBrew) {
         case let (n?, b?):
             return Semver.isNewer(b, than: n)
@@ -137,14 +154,24 @@ public struct CLIInstalledVersionReader: Sendable {
 
     // MARK: - opencode
 
+    /// A leftover npm/Homebrew copy must not hide a newer install-script
+    /// binary (or the reverse): the newer one is reported, like `packaged`.
     private func opencode() -> CLIInstallation? {
-        if let packaged = packaged(.opencode, npm: "opencode-ai", cask: nil, formula: "opencode") {
-            return packaged
+        let packaged = packaged(.opencode, npm: "opencode-ai", cask: nil, formula: "opencode")
+        let script = scriptOpencode()
+        switch (packaged, script) {
+        case let (p?, s?): return Semver.isNewer(p.version, than: s.version) ? p : s
+        case let (p?, nil): return p
+        case let (nil, s?): return s
+        case (nil, nil): return nil
         }
+    }
+
+    private func scriptOpencode() -> CLIInstallation? {
         let binary = home.appendingPathComponent(".opencode/bin/opencode")
         guard FileManager.default.isExecutableFile(atPath: binary.path) else { return nil }
         let log = home.appendingPathComponent(".local/share/opencode/log/opencode.log")
-        guard let version = Self.lastStartVersion(inLog: log) else { return nil }
+        guard let version = opencodeLog.version(inLog: log) else { return nil }
         return CLIInstallation(tool: .opencode, version: version, source: .vendorInstaller)
     }
 
@@ -152,17 +179,21 @@ public struct CLIInstalledVersionReader: Sendable {
     private static let startLine = try? NSRegularExpression(
         pattern: #"message="cli starting" version=([0-9][0-9A-Za-z.+-]{0,63})"#)
 
-    /// The version on the LAST `cli starting` line, read backwards in
-    /// windows from the end of the file (overlapping, so a line split across
-    /// two windows is still seen). Nil when none is in the last 8 MiB.
-    static func lastStartVersion(inLog url: URL) -> String? {
+    /// Bytes re-read before a resume point / between windows: longer than
+    /// any match (~95 bytes), so a line split across a boundary is still seen.
+    static let logOverlapBytes: UInt64 = 256
+
+    /// The version on the LAST `cli starting` line between `lower` and the
+    /// end of the file, read backwards in overlapping windows. Nil when none
+    /// is within 8 MiB of the end (or above `lower`).
+    static func lastStartVersion(inLog url: URL, from lower: UInt64 = 0) -> String? {
         guard let startLine, let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        guard let size = try? handle.seekToEnd(), size > 0 else { return nil }
-        let overlap: UInt64 = 256
+        guard let size = try? handle.seekToEnd(), size > lower else { return nil }
+        let overlap = logOverlapBytes
         var end = size
         for _ in 0..<maximumLogWindows {
-            let start = end > UInt64(logWindowBytes) ? end - UInt64(logWindowBytes) : 0
+            let start = end > lower + UInt64(logWindowBytes) ? end - UInt64(logWindowBytes) : lower
             guard (try? handle.seek(toOffset: start)) != nil,
                   let data = try? handle.read(upToCount: Int(end - start)) else { return nil }
             let text = String(decoding: data, as: UTF8.self)
@@ -172,7 +203,7 @@ public struct CLIInstalledVersionReader: Sendable {
                let version = CLIVersionText.normalized(String(text[found])) {
                 return version
             }
-            if start == 0 { return nil }
+            if start == lower { return nil }
             end = start + overlap
         }
         return nil
@@ -222,11 +253,54 @@ public struct CLIInstalledVersionReader: Sendable {
     // MARK: - Files
 
     /// A regular file's bytes, or nil when it is missing, not a regular file
-    /// or larger than `maximumFileBytes`.
+    /// or larger than `maximumFileBytes`. A symlink is followed (dotfiles
+    /// managers link the Claude settings file); its target must be a regular
+    /// file — `resourceValues` on the link itself reports "not regular".
     func readSmall(_ url: URL) -> Data? {
+        let url = url.resolvingSymlinksInPath()
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
               values.isRegularFile == true,
               let size = values.fileSize, size <= Self.maximumFileBytes else { return nil }
         return try? Data(contentsOf: url)
+    }
+}
+
+/// Remembers where opencode's log was last scanned and what it found, so a
+/// popover open reads only the bytes appended since (the log grows by MiBs
+/// per session; a full tail scan was 23–30 ms per open on a 47 MB log). A
+/// new file (rotation: other inode) or a shorter one is scanned from the end
+/// again. The last version found is kept while the file is the same, so a
+/// long session that pushes the start line far back does not hide opencode.
+final class OpencodeLogMemo: @unchecked Sendable {
+    private struct State {
+        let file: UInt64
+        let size: UInt64
+        let version: String?
+    }
+    private let lock = NSLock()
+    private var state: State?
+
+    func version(inLog url: URL) -> String? {
+        let path = url.resolvingSymlinksInPath().path
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let size = (attributes[.size] as? NSNumber)?.uint64Value,
+              let file = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value else {
+            lock.withLock { state = nil }
+            return nil
+        }
+        return lock.withLock {
+            var lower: UInt64 = 0
+            var previous: String?
+            if let known = state, known.file == file, size >= known.size {
+                if size == known.size { return known.version }
+                let overlap = CLIInstalledVersionReader.logOverlapBytes
+                lower = known.size > overlap ? known.size - overlap : 0
+                previous = known.version
+            }
+            let found = CLIInstalledVersionReader.lastStartVersion(inLog: URL(fileURLWithPath: path), from: lower)
+            let version = found ?? previous
+            state = State(file: file, size: size, version: version)
+            return version
+        }
     }
 }

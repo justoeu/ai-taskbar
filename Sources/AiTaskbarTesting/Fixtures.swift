@@ -1382,6 +1382,17 @@ public enum Fixtures {
     {"beta":"0.1.2505172116","alpha":"0.178.0-alpha.2","alpha-darwin-arm64":"0.178.0-alpha.2-darwin-arm64","latest":"0.177.0","darwin-arm64":"0.177.0-darwin-arm64"}
     """#
 
+    /// `formulae.brew.sh/api/cask/codex.json`, trimmed (the real one also
+    /// lists artifacts, URLs and analytics).
+    public static let homebrewCodexCask = #"""
+    {"token":"codex","full_token":"codex","name":["Codex"],"desc":"OpenAI's coding agent that runs in your terminal","homepage":"https://github.com/openai/codex","version":"0.176.0","sha256":"0000","deprecated":false,"disabled":false}
+    """#
+
+    /// `formulae.brew.sh/api/formula/gemini-cli.json`, trimmed.
+    public static let homebrewGeminiFormula = #"""
+    {"name":"gemini-cli","full_name":"gemini-cli","desc":"Interact with Google Gemini AI models from the command-line","versions":{"stable":"0.73.0","head":"HEAD","bottle":true},"revision":0,"deprecated":false}
+    """#
+
     /// `api.github.com/repos/anomalyco/opencode/releases/latest`, trimmed to
     /// the fields around the three that are read.
     public static let githubOpencodeRelease = #"""

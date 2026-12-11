@@ -28,7 +28,7 @@ private final class FeedStub: @unchecked Sendable {
     }
 }
 
-final class CLITestClock: @unchecked Sendable {
+final class CLITestClock {
     var now: Date
     init(_ now: Date) { self.now = now }
 }
@@ -134,6 +134,26 @@ struct CLIVersionStoreTests {
         #expect(feed.callCount == 0)
         #expect(store.statuses.map(\.latest) == [nil, "1.0.105"])
         expectTrue(store.statuses.last?.isUpdateAvailable == true)
+    }
+
+    @Test("the update master switch also stops the CLI lookups")
+    func masterSwitch() {
+        expectTrue(CLIVersionStore.looksUpLatest(UpdatesConfig()))
+        expectFalse(CLIVersionStore.looksUpLatest(UpdatesConfig(enabled: false)))
+        expectFalse(CLIVersionStore.looksUpLatest(UpdatesConfig(checkCLIVersions: false)))
+    }
+
+    @Test("a cache value of the wrong type drops only itself")
+    func partialCache() async {
+        defaults.set([Self.codexKey: "0.177.0", "github:anomalyco/opencode": 42],
+                     forKey: CLIVersionStore.latestVersionsKey)
+        defaults.set([Self.codexKey: clock.now, "github:anomalyco/opencode": clock.now],
+                     forKey: CLIVersionStore.latestCheckedAtKey)
+        let feed = FeedStub([:])
+        let store = store([Self.codex, Self.opencode], feed: feed)
+        await refresh(store)
+        #expect(store.statuses.map(\.latest) == ["0.177.0", nil])
+        #expect(feed.callCount == 0)
     }
 
     @Test("self-reported sources never reach the network")

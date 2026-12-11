@@ -9,6 +9,8 @@ import AiTaskbarCore
 struct CLIVersionLine: View {
     let status: CLIVersionStatus
     @State private var copied = false
+    /// Bumped per click, so only the latest click's timer clears `copied`.
+    @State private var copyGeneration = 0
 
     var body: some View {
         HStack(spacing: 6) {
@@ -33,7 +35,11 @@ struct CLIVersionLine: View {
                     Button {
                         Self.copy(command)
                         copied = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                        copyGeneration += 1
+                        let generation = copyGeneration
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            if copyGeneration == generation { copied = false }
+                        }
                     } label: {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                             .font(.caption2)

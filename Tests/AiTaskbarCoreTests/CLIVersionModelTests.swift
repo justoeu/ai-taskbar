@@ -71,6 +71,8 @@ struct CLIVersionModelTests {
     @Test("the update command follows how the CLI was installed")
     func updateCommands() {
         #expect(install(.claudeCode, "2.1.0", .vendorInstaller).updateCommand == "claude update")
+        #expect(install(.claudeCode, "2.1.0", .npm).updateCommand == "claude update")
+        #expect(install(.claudeCode, "2.1.0", .homebrew).updateCommand == "brew upgrade --cask claude-code")
         #expect(install(.codex, "1.0.0", .npm).updateCommand == "npm install -g @openai/codex@latest")
         #expect(install(.codex, "1.0.0", .homebrew).updateCommand == "brew upgrade --cask codex")
         #expect(install(.geminiCLI, "1.0.0", .npm).updateCommand == "npm install -g @google/gemini-cli@latest")
@@ -81,6 +83,20 @@ struct CLIVersionModelTests {
         #expect(install(.grok, "1.0.0", .vendorInstaller).updateCommand == nil)
     }
 
+    @Test("the feed follows the install source: Homebrew with Homebrew, npm with npm")
+    func latestSourcesFollowInstall() {
+        #expect(install(.claudeCode, "2.1.0", .homebrew).latestSource == .homebrewCask("claude-code"))
+        #expect(install(.claudeCode, "2.1.0", .homebrew, channel: "stable").latestSource
+                == .homebrewCask("claude-code"))
+        #expect(install(.claudeCode, "2.1.0", .npm).latestSource
+                == .npm(package: "@anthropic-ai/claude-code", distTag: "latest"))
+        #expect(install(.codex, "1.0.0", .homebrew).latestSource == .homebrewCask("codex"))
+        #expect(install(.geminiCLI, "1.0.0", .homebrew).latestSource == .homebrewFormula("gemini-cli"))
+        #expect(install(.opencode, "1.19.6", .npm).latestSource == .npm(package: "opencode-ai", distTag: "latest"))
+        #expect(install(.opencode, "2.5.0", .homebrew).latestSource == .homebrewFormula("opencode"))
+        #expect(install(.opencode, "2.4.4", .vendorInstaller).latestSource == .githubRelease(repo: "anomalyco/opencode"))
+    }
+
     @Test("each CLI's newest version comes from a fixed public feed")
     func latestSources() {
         #expect(install(.claudeCode, "2.1.0").latestSource
@@ -89,7 +105,6 @@ struct CLIVersionModelTests {
                 == .npm(package: "@anthropic-ai/claude-code", distTag: "stable"))
         #expect(install(.codex, "1.0.0").latestSource == .npm(package: "@openai/codex", distTag: "latest"))
         #expect(install(.geminiCLI, "1.0.0").latestSource == .npm(package: "@google/gemini-cli", distTag: "latest"))
-        #expect(install(.opencode, "1.0.0").latestSource == .githubRelease(repo: "anomalyco/opencode"))
         #expect(install(.muse, "1.4.28-R1").latestSource == .museChannel("muse-stable"))
         #expect(install(.muse, "1.4.28-R1", channel: "muse-beta").latestSource == .museChannel("muse-beta"))
         #expect(install(.grok, "1.0.0", selfReported: "1.0.105").latestSource == .selfReported("1.0.105"))
@@ -102,6 +117,8 @@ struct CLIVersionModelTests {
                 != CLILatestSource.npm(package: "@anthropic-ai/claude-code", distTag: "latest").cacheKey)
         #expect(CLILatestSource.githubRelease(repo: "anomalyco/opencode").cacheKey == "github:anomalyco/opencode")
         #expect(CLILatestSource.museChannel("muse-stable").cacheKey == "muse:muse-stable")
+        #expect(CLILatestSource.homebrewCask("codex").cacheKey == "brew-cask:codex")
+        #expect(CLILatestSource.homebrewFormula("gemini-cli").cacheKey == "brew-formula:gemini-cli")
         #expect(CLILatestSource.selfReported("1.0").cacheKey == nil)
     }
 }

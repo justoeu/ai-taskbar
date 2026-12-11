@@ -94,7 +94,7 @@ The download only follows redirects to GitHub's release hosts. Before the DMG is
 
 ### CLI versions
 
-Each card shows the version of its vendor's CLI found on this Mac, and About lists all of them (opencode too, since it is a client of several vendors). Installed versions come from files the installers leave behind (npm/Homebrew manifests, Claude's versions folder, Muse's `.muse-version`, Grok's `version.json`, opencode's own log) and are re-read every time the popover opens; the app never runs a CLI and never upgrades one — it copies the upgrade command (`claude update`, `npm install -g @openai/codex@latest`, `brew upgrade gemini-cli`, `opencode upgrade`, …) for you to run. Newest versions come from each CLI's public release feed — the npm registry (Claude Code on your `autoUpdatesChannel`, Codex, Gemini CLI), GitHub (opencode) and Meta's Muse channel — at most every 6 hours per feed; Grok reports its own newest version on disk. `[updates] check_cli_versions = false` keeps the installed versions and stops those lookups. Antigravity (`agy`) is not listed: it leaves no version file and has no public feed. Details: [`docs/SDD-cli-versions.md`](docs/SDD-cli-versions.md).
+Each card shows the version of its vendor's CLI found on this Mac, and About lists all of them (opencode too, since it is a client of several vendors). Installed versions come from files the installers leave behind (npm/Homebrew manifests, Claude's versions folder, Muse's `.muse-version`, Grok's `version.json`, opencode's own log) and are re-read every time the popover opens; the app never runs a CLI and never upgrades one — it copies the upgrade command (`claude update`, `npm install -g @openai/codex@latest`, `brew upgrade gemini-cli`, `opencode upgrade`, …) for you to run. Newest versions come from the public feed your install actually upgrades from — Homebrew's API for a Homebrew copy, the npm registry for an npm copy (Claude Code on your `autoUpdatesChannel`), GitHub for opencode's install script, Meta's Muse channel — at most every 6 hours per feed; Grok reports its own newest version on disk. `[updates] check_cli_versions = false` (or `enabled = false`) keeps the installed versions and stops those lookups. Antigravity (`agy`) is not listed: it leaves no version file and has no public feed. Details: [`docs/SDD-cli-versions.md`](docs/SDD-cli-versions.md).
 
 ## Setup per provider
 
@@ -708,7 +708,7 @@ the same item. No telemetry, no remote logging.
 - `KimiConfig.base_url` is allow-listed against `api.moonshot.ai`/`api.moonshot.cn` to prevent API-key exfil via attacker-controlled config.
 - `DeepSeekConfig.base_url` is allow-listed against `api.deepseek.com` for the same reason.
 - `XAIConfig.base_url` is allow-listed against `management-api.x.ai` (management keys only; inference host `api.x.ai` is rejected).
-- CLI version checks send no credentials and reach only `registry.npmjs.org`, `api.github.com` and `api.meta.ai` (fixed, validated names; bounded reads); `check_cli_versions = false` turns them off.
+- CLI version checks send no credentials and reach only `registry.npmjs.org`, `formulae.brew.sh`, `api.github.com` and `api.meta.ai` (fixed, validated names; bounded reads); `check_cli_versions = false` or `[updates] enabled = false` turns them off.
 - Optional **TLS pinning** with Trust-On-First-Use SPKI hashes for paranoid setups.
 - Hardened-runtime entitlements ready for Developer ID signing (see [`Resources/entitlements.plist`](Resources/entitlements.plist)).
 - TOCTOU symlink refusal on cache + support directories.

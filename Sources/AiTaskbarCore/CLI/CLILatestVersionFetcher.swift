@@ -9,6 +9,19 @@ public struct NpmDistTags: Decodable, Equatable, Sendable {
     }
 }
 
+/// Homebrew's cask API: only `version` is read.
+public struct HomebrewCaskSummary: Decodable, Equatable, Sendable {
+    public let version: String
+}
+
+/// Homebrew's formula API: only `versions.stable` is read.
+public struct HomebrewFormulaSummary: Decodable, Equatable, Sendable {
+    public struct Versions: Decodable, Equatable, Sendable {
+        public let stable: String?
+    }
+    public let versions: Versions
+}
+
 /// The three fields of a GitHub release this feature reads.
 public struct GitHubReleaseSummary: Decodable, Equatable, Sendable {
     public let tagName: String
@@ -34,6 +47,7 @@ public struct MuseChannelManifest: Decodable, Equatable, Sendable {
 /// hosts, no credentials, bounded reads, same-origin redirects only.
 public struct CLILatestVersionFetcher: Sendable {
     static let npmMaximumBytes = 512 * 1024
+    static let homebrewMaximumBytes = 512 * 1024
     static let githubMaximumBytes = 2 * 1024 * 1024
     static let museMaximumBytes = 64 * 1024
 
@@ -53,6 +67,12 @@ public struct CLILatestVersionFetcher: Sendable {
         case let .npm(package, _):
             guard Self.isPackageName(package) else { return nil }
             url = URL(string: "https://registry.npmjs.org/-/package/\(package)/dist-tags")
+        case let .homebrewCask(name):
+            guard Self.isHomebrewName(name) else { return nil }
+            url = URL(string: "https://formulae.brew.sh/api/cask/\(name).json")
+        case let .homebrewFormula(name):
+            guard Self.isHomebrewName(name) else { return nil }
+            url = URL(string: "https://formulae.brew.sh/api/formula/\(name).json")
         case let .githubRelease(repo):
             guard Self.isRepo(repo) else { return nil }
             url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")
@@ -87,6 +107,7 @@ public struct CLILatestVersionFetcher: Sendable {
         let cap: Int
         switch source {
         case .npm: cap = Self.npmMaximumBytes
+        case .homebrewCask, .homebrewFormula: cap = Self.homebrewMaximumBytes
         case .githubRelease: cap = Self.githubMaximumBytes
         case .museChannel, .selfReported: cap = Self.museMaximumBytes
         }
@@ -107,6 +128,19 @@ public struct CLILatestVersionFetcher: Sendable {
                 let tags = try decoder.decode(NpmDistTags.self, from: data)
                 guard let version = CLIVersionText.normalized(tags.tags[tag]) else {
                     throw AppError.schema("npm dist-tag \(tag) missing or not a version")
+                }
+                return version
+            case .homebrewCask:
+                let cask = try decoder.decode(HomebrewCaskSummary.self, from: data)
+                // A cask version can carry a build after a comma; not a version.
+                guard let version = CLIVersionText.normalized(cask.version) else {
+                    throw AppError.schema("Homebrew cask version is not a version")
+                }
+                return version
+            case .homebrewFormula:
+                let formula = try decoder.decode(HomebrewFormulaSummary.self, from: data)
+                guard let version = CLIVersionText.normalized(formula.versions.stable) else {
+                    throw AppError.schema("Homebrew formula has no stable version")
                 }
                 return version
             case .githubRelease:
@@ -136,6 +170,11 @@ public struct CLILatestVersionFetcher: Sendable {
 
     static func isPackageName(_ s: String) -> Bool {
         s.range(of: #"^(@[a-z0-9-]+/)?[a-z0-9][a-z0-9._-]{0,99}$"#, options: .regularExpression) != nil
+    }
+
+    static func isHomebrewName(_ s: String) -> Bool {
+        s.range(of: #"^[a-z0-9][a-z0-9@._+-]{0,99}$"#, options: .regularExpression) != nil
+            && !s.contains("..")
     }
 
     static func isRepo(_ s: String) -> Bool {

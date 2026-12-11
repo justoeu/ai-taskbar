@@ -14,9 +14,10 @@ import AiTaskbarCore
 ///   (version strings only — nothing secret), so a relaunch burst does not
 ///   re-ask GitHub's unauthenticated API (60/h, shared with the app's own
 ///   update check).
-/// - `[updates] check_cli_versions = false` stops the network lookups only.
-///   Grok's newest version is what the CLI itself wrote to disk, so it shows
-///   either way.
+/// - `[updates] enabled = false` (the master switch) or
+///   `check_cli_versions = false` stops the network lookups only. Grok's
+///   newest version is what the CLI itself wrote to disk, so it shows either
+///   way.
 @MainActor
 public final class CLIVersionStore: ObservableObject {
     @Published public private(set) var statuses: [CLIVersionStatus] = []
@@ -48,9 +49,15 @@ public final class CLIVersionStore: ObservableObject {
         let reader = CLIInstalledVersionReader()
         let fetcher = CLILatestVersionFetcher(http: http,
                                               userAgent: "ai-taskbar/\(UpdateChecker.bundleVersion())")
-        self.init(checksLatest: config.checkCLIVersions,
+        self.init(checksLatest: Self.looksUpLatest(config),
                   readInstalled: { reader.installations() },
                   fetchLatest: { try await fetcher.latest($0) })
+    }
+
+    /// The master switch covers these lookups too: a user who turned update
+    /// checks off must not start reaching npm, Homebrew, GitHub or Meta.
+    nonisolated static func looksUpLatest(_ config: UpdatesConfig) -> Bool {
+        config.enabled && config.checkCLIVersions
     }
 
     /// The CLIs shown on one vendor's card.
@@ -141,11 +148,12 @@ public final class CLIVersionStore: ObservableObject {
         if next != statuses { statuses = next }
     }
 
+    /// Per entry, so one value of the wrong type drops only itself.
     private var latestVersions: [String: String] {
-        defaults.dictionary(forKey: Self.latestVersionsKey) as? [String: String] ?? [:]
+        (defaults.dictionary(forKey: Self.latestVersionsKey) ?? [:]).compactMapValues { $0 as? String }
     }
 
     private var checkedAt: [String: Date] {
-        defaults.dictionary(forKey: Self.latestCheckedAtKey) as? [String: Date] ?? [:]
+        (defaults.dictionary(forKey: Self.latestCheckedAtKey) ?? [:]).compactMapValues { $0 as? Date }
     }
 }

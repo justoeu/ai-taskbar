@@ -80,6 +80,26 @@ struct CLILatestVersionFetcherTests {
         }
     }
 
+    @Test("Homebrew cask and formula: the published version only")
+    func homebrewGolden() throws {
+        let cask = Fixtures.data(Fixtures.homebrewCodexCask)
+        #expect(try CLILatestVersionFetcher.parse(cask, for: .homebrewCask("codex")) == "0.176.0")
+        #expect(try JSONDecoder().decode(HomebrewCaskSummary.self, from: cask) == HomebrewCaskSummary(version: "0.176.0"))
+        let formula = Fixtures.data(Fixtures.homebrewGeminiFormula)
+        #expect(try CLILatestVersionFetcher.parse(formula, for: .homebrewFormula("gemini-cli")) == "0.73.0")
+        #expect(try JSONDecoder().decode(HomebrewFormulaSummary.self, from: formula).versions.stable == "0.73.0")
+    }
+
+    @Test("a Homebrew version that is not plain, or a formula without stable, is a schema error")
+    func homebrewDrift() {
+        #expect(throws: AppError.self) {
+            try CLILatestVersionFetcher.parse(Data(#"{"version":"1.2.3,456"}"#.utf8), for: .homebrewCask("x"))
+        }
+        #expect(throws: AppError.self) {
+            try CLILatestVersionFetcher.parse(Data(#"{"versions":{"head":"HEAD"}}"#.utf8), for: .homebrewFormula("x"))
+        }
+    }
+
     @Test("a self-reported value needs no payload")
     func selfReported() throws {
         #expect(try CLILatestVersionFetcher.parse(Data(), for: .selfReported("v1.0.105")) == "1.0.105")
@@ -98,6 +118,10 @@ struct CLILatestVersionFetcherTests {
         let gh = try #require(f.request(for: opencode))
         #expect(gh.url?.absoluteString == "https://api.github.com/repos/anomalyco/opencode/releases/latest")
         #expect(gh.value(forHTTPHeaderField: "Accept") == "application/vnd.github+json")
+        let cask = try #require(f.request(for: .homebrewCask("claude-code")))
+        #expect(cask.url?.absoluteString == "https://formulae.brew.sh/api/cask/claude-code.json")
+        let formula = try #require(f.request(for: .homebrewFormula("gemini-cli")))
+        #expect(formula.url?.absoluteString == "https://formulae.brew.sh/api/formula/gemini-cli.json")
         let museReq = try #require(f.request(for: muse))
         #expect(museReq.url?.absoluteString == "https://api.meta.ai/muse-code/channels/muse-stable")
         #expect(f.request(for: .selfReported("1.0")) == nil)
@@ -111,6 +135,9 @@ struct CLILatestVersionFetcherTests {
         #expect(f.request(for: .githubRelease(repo: "a/b/../c")) == nil)
         #expect(f.request(for: .githubRelease(repo: "noslash")) == nil)
         #expect(f.request(for: .museChannel("muse-stable/../x")) == nil)
+        #expect(f.request(for: .homebrewCask("../x")) == nil)
+        #expect(f.request(for: .homebrewFormula("a/b")) == nil)
+        #expect(f.request(for: .homebrewFormula("a..b")) == nil)
     }
 
     // MARK: Transport

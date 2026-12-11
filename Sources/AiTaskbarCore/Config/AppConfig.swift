@@ -83,10 +83,11 @@ public struct UpdatesConfig: Codable, Sendable, Equatable {
     /// Defaults to false → only stable releases trigger update offers.
     public var includePrereleases: Bool = false
 
-    /// When true (default), the app asks the CLIs' public release feeds
-    /// (npm registry, GitHub, Meta's Muse channel) for their newest version,
-    /// at most every 6 h, to flag an outdated CLI. Installed versions are read
-    /// from disk either way; false only stops the network lookups.
+    /// When true (default) and `enabled` is true, the app asks the CLIs'
+    /// public release feeds (npm, Homebrew, GitHub, Meta's Muse channel) for
+    /// their newest version, at most every 6 h, to flag an outdated CLI.
+    /// Installed versions are read from disk either way; false only stops the
+    /// network lookups.
     public var checkCLIVersions: Bool = true
 
     public init(enabled: Bool = true,
