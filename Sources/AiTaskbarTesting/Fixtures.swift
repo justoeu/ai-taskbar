@@ -1369,5 +1369,40 @@ public enum Fixtures {
     {"api_key":"LLM|synthetic-minted-key-do-not-persist","is_subs_active":true,"require_payment":true,"subs_tier_name":"Muse Code Power Usage"}
     """#
 
+    // MARK: - CLI release feeds (shapes measured 2026-12-10)
+
+    /// `registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags`.
+    public static let npmClaudeCodeDistTags = #"""
+    {"stable":"2.1.332","latest":"2.1.341","next":"2.1.345"}
+    """#
+
+    /// `registry.npmjs.org/-/package/@openai/codex/dist-tags`, trimmed: the
+    /// real one carries ~250 per-platform alpha tags of the same shape.
+    public static let npmCodexDistTags = #"""
+    {"beta":"0.1.2505172116","alpha":"0.178.0-alpha.2","alpha-darwin-arm64":"0.178.0-alpha.2-darwin-arm64","latest":"0.177.0","darwin-arm64":"0.177.0-darwin-arm64"}
+    """#
+
+    /// `formulae.brew.sh/api/cask/codex.json`, trimmed (the real one also
+    /// lists artifacts, URLs and analytics).
+    public static let homebrewCodexCask = #"""
+    {"token":"codex","full_token":"codex","name":["Codex"],"desc":"OpenAI's coding agent that runs in your terminal","homepage":"https://github.com/openai/codex","version":"0.176.0","sha256":"0000","deprecated":false,"disabled":false}
+    """#
+
+    /// `formulae.brew.sh/api/formula/gemini-cli.json`, trimmed.
+    public static let homebrewGeminiFormula = #"""
+    {"name":"gemini-cli","full_name":"gemini-cli","desc":"Interact with Google Gemini AI models from the command-line","versions":{"stable":"0.73.0","head":"HEAD","bottle":true},"revision":0,"deprecated":false}
+    """#
+
+    /// `api.github.com/repos/anomalyco/opencode/releases/latest`, trimmed to
+    /// the fields around the three that are read.
+    public static let githubOpencodeRelease = #"""
+    {"url":"https://api.github.com/repos/anomalyco/opencode/releases/1","tag_name":"v2.5.1","name":"v2.5.1","draft":false,"prerelease":false,"published_at":"2026-12-09T20:00:00Z","body":"notes","assets":[]}
+    """#
+
+    /// `api.meta.ai/muse-code/channels/muse-stable` (public, no auth).
+    public static let museStableChannel = #"""
+    {"channel":"muse-stable","version":"1.4.28-R10562.1","manifest_url":"https://lookaside.facebook.com/lookaside/muse/download/?channel=muse&version=1.4.28-R10562.1&file=manifest.json","urgency":"none","notification_text":"","state":"public","min_version":null}
+    """#
+
     public static func data(_ s: String) -> Data { Data(s.utf8) }
 }

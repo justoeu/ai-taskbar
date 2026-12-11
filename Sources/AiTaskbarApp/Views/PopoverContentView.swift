@@ -28,9 +28,14 @@ public struct PopoverContentView: View {
     @ObservedObject private var confirmations = ConfirmationCenter.shared
     @FocusState private var statusButtonFocused: Bool
     public var onQuit: () -> Void
+    /// Plain reference, NOT observed here: only the CLI footers and the About
+    /// section observe it, so a version change re-renders them, not the
+    /// whole popover. Nil (previews/tests) draws no CLI rows.
+    let cliVersions: CLIVersionStore?
 
-    public init(onQuit: @escaping () -> Void = {}) {
+    public init(onQuit: @escaping () -> Void = {}, cliVersions: CLIVersionStore? = nil) {
         self.onQuit = onQuit
+        self.cliVersions = cliVersions
     }
 
     static let scrollTopID = "popover-scroll-top"
@@ -42,6 +47,7 @@ public struct PopoverContentView: View {
         isOpenHandled = true
         store.isPopoverPresented = true
         claudeAccountWatcher.check()
+        cliVersions?.refresh()
         // An accessory app is not activated by opening its
         // menu-bar window, so keys (Esc) would go to the
         // previous app. Activate, then listen for Esc.
@@ -172,7 +178,8 @@ public struct PopoverContentView: View {
                                             analyticsStore.targetVendor = vendorId
                                             overlay = .analytics
                                         },
-                                        group: group
+                                        group: group,
+                                        cliVersions: cliVersions
                                     )
                                     .id(group.vendor)
                                 }
@@ -249,7 +256,8 @@ public struct PopoverContentView: View {
                 case .about:
                     AboutView(
                         onDone: { self.overlay = nil },
-                        onQuit: onQuit
+                        onQuit: onQuit,
+                        cliVersions: cliVersions
                     )
                     .transition(overlayTransition)
                 case .settings:

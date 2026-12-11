@@ -11,6 +11,7 @@ struct AiTaskbarApp: App {
     @StateObject private var loginItem = LoginItemService()
     @StateObject private var cost: CostEstimator
     @StateObject private var updates: UpdateChecker
+    @StateObject private var cliVersions: CLIVersionStore
     @StateObject private var configWatcher: ConfigWatcher
     @StateObject private var claudeAccountWatcher: ClaudeAccountWatcher
     @StateObject private var settingsViewModel: SettingsViewModel
@@ -21,6 +22,7 @@ struct AiTaskbarApp: App {
         let env = AppEnvironment.live()
         let updates = UpdateChecker(config: env.config.updates, http: env.http)
         _updates = StateObject(wrappedValue: updates)
+        _cliVersions = StateObject(wrappedValue: CLIVersionStore(config: env.config.updates, http: env.http))
         let watcherPath = (try? Paths.configFile())
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
                 .appendingPathComponent("ai-taskbar-config.toml")
@@ -103,7 +105,8 @@ struct AiTaskbarApp: App {
     var body: some Scene {
         MenuBarExtra {
             PopoverContentView(
-                onQuit: { NSApplication.shared.terminate(nil) }
+                onQuit: { NSApplication.shared.terminate(nil) },
+                cliVersions: cliVersions
             )
             .environmentObject(store)
             .environmentObject(statusStore)

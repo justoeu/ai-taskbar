@@ -5,16 +5,20 @@ import AiTaskbarCore
 public struct AboutView: View {
     public let onDone: () -> Void
     public let onQuit: () -> Void
+    /// Installed CLI versions; nil omits the section.
+    let cliVersions: CLIVersionStore?
     @EnvironmentObject var updates: UpdateChecker
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showQuitConfirmation = false
 
     public init(
         onDone: @escaping () -> Void,
-        onQuit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }
+        onQuit: @escaping () -> Void = { NSApplication.shared.terminate(nil) },
+        cliVersions: CLIVersionStore? = nil
     ) {
         self.onDone = onDone
         self.onQuit = onQuit
+        self.cliVersions = cliVersions
     }
 
     /// Read once from the binary's own code signature (Developer ID leaf
@@ -130,6 +134,10 @@ public struct AboutView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     vendorGrid
+
+                    if let cliVersions {
+                        AllCLIVersionsSection(store: cliVersions)
+                    }
 
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Self.facts, id: \.key) { fact in

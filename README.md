@@ -30,6 +30,7 @@ A gauge icon in your menu bar showing the **highest utilization** across your LL
 - **Daily + 7-day cost estimates** computed locally from your CLI logs (7 days = today plus the six previous local days, the same window for every source)
 - **Per-model breakdown** ("opus-4-7 $1850 / haiku-4-5 $245"), priced from the official per-model rates — including prompt-cache reads/writes and the **fast-mode premium** on Fable 5.2, Opus 5.5, Opus 5 and Opus 4.8 (see [Cost estimates](#cost-estimates--claude-pricing))
 - **Pin LLMs to the menu bar** — each pinned provider gets its own icon + % next to the main gauge, with reset countdowns in its tooltip; click it to jump to that card (see [Pinned LLMs](#pinned-llms-in-the-menu-bar))
+- **CLI versions** — each card lists the vendor CLI installed on this Mac (Claude Code, Codex, Gemini CLI, Muse, Grok CLI; opencode in About) with its version, and flags a newer published release with a one-click copy of the upgrade command. Versions are read from the CLIs' own files — no CLI is ever run (see [CLI versions](#cli-versions))
 - **Update banner** — a background check at every launch (at most once per 5 minutes) and once per calendar day while running shows "New version available" in the popover, with one-click download
 - **opencode usage attributed to the vendor that billed it** — opencode is a client, not a provider, so its traffic shows up under OpenAI or xAI with its own line. Subscription traffic (ChatGPT-plan models) shows tokens rather than dollars, because no money moves; pay-per-token traffic shows the cost opencode itself recorded, as a breakdown of the total the vendor's API already reports — never added on top of it
 - **Consumption & Analytics view** — usage share and cost share across LLMs for Today / Week / Month. Cost covers only what the local scanners keep (today and the last 7 days), so **Month shows usage but no cost** rather than relabelling the 7-day figure, and never calls a vendor idle ("no recent usage") for lack of a cost it cannot see. Today and Week, including sessions and the "vs previous period" delta, use the same local calendar days as the cost (today since midnight; today plus the six previous days). OpenRouter's 30-day activity and xAI's billing-cycle spend stay on their own cards, which name those windows, and are never counted as 7-day cost. Vendors without a session counter show the number of models used, not "sessions". The **busiest day** is the day with the most tokens in the 7-day per-model chart (tokens and that day's estimated cost), so it always matches the tallest bar; vendors without a daily token series, and the Month view, fall back to the first day **within the selected period** that reached the highest quota reading. opencode traffic adds its per-day tokens to the chart too (dollars stay out, as everywhere), so a vendor used through opencode — Z.AI, typically — gets the chart and a token-based busiest day. A vendor with no per-day token source (xAI reports billing-cycle spend only) shows the quota-based day, or nothing when the period had no reading
@@ -90,6 +91,10 @@ Click the gauge icon → ⓘ About → **Procurar atualizações** / **Check for
 The app also checks on its own: at every launch (unless it checked less than 5 minutes ago, to stay within GitHub's API limit), and once per calendar day while running — at the start of each new day, or 24 h after the last check, whichever comes first. Only published releases count; drafts are never offered. It only reports what it finds; nothing is downloaded without your click. An invalid `owner_repo` counts as that day's attempt (About shows the error), so it is retried the next day, not every minute. `[updates] enabled = false` turns this off.
 
 The download only follows redirects to GitHub's release hosts. Before the DMG is shown, the app checks it against the release's `checksums-*.txt` (a release without one is refused), confirms the app inside is signed by the same Developer ID team as the installed app, and marks the file with `com.apple.quarantine` so Gatekeeper checks it when you open it. If any step fails, the download is deleted.
+
+### CLI versions
+
+Each card shows the version of its vendor's CLI found on this Mac, and About lists all of them (opencode too, since it is a client of several vendors). Installed versions come from files the installers leave behind (npm/Homebrew manifests, Claude's versions folder, Muse's `.muse-version`, Grok's `version.json`, opencode's own log) and are re-read every time the popover opens; the app never runs a CLI and never upgrades one — it copies the upgrade command (`claude update`, `npm install -g @openai/codex@latest`, `brew upgrade gemini-cli`, `opencode upgrade`, …) for you to run. Newest versions come from the public feed your install actually upgrades from — Homebrew's API for a Homebrew copy, the npm registry for an npm copy (Claude Code on your `autoUpdatesChannel`), GitHub for opencode's install script, Meta's Muse channel — at most every 6 hours per feed; Grok reports its own newest version on disk. `[updates] check_cli_versions = false` (or `enabled = false`) keeps the installed versions and stops those lookups. Antigravity (`agy`) is not listed: it leaves no version file and has no public feed. Details: [`docs/SDD-cli-versions.md`](docs/SDD-cli-versions.md).
 
 ## Setup per provider
 
@@ -599,6 +604,7 @@ notify_at = [90, 100]                # percent thresholds that trigger a notific
 # enabled = true
 # owner_repo = "justoeu/ai-taskbar"  # GitHub <owner>/<repo>
 # include_prereleases = false        # true: also offer the newest beta/rc
+# check_cli_versions = true          # false: show installed CLI versions only, no npm/GitHub/Meta lookups
 
 [security]
 # pin_hosts = ["api.anthropic.com", "chatgpt.com", "openrouter.ai", "api.z.ai", "api.moonshot.ai", "api.deepseek.com", "management-api.x.ai", "api.typesafe.ai"]
@@ -702,6 +708,7 @@ the same item. No telemetry, no remote logging.
 - `KimiConfig.base_url` is allow-listed against `api.moonshot.ai`/`api.moonshot.cn` to prevent API-key exfil via attacker-controlled config.
 - `DeepSeekConfig.base_url` is allow-listed against `api.deepseek.com` for the same reason.
 - `XAIConfig.base_url` is allow-listed against `management-api.x.ai` (management keys only; inference host `api.x.ai` is rejected).
+- CLI version checks send no credentials and reach only `registry.npmjs.org`, `formulae.brew.sh`, `api.github.com` and `api.meta.ai` (fixed, validated names; bounded reads); `check_cli_versions = false` or `[updates] enabled = false` turns them off.
 - Optional **TLS pinning** with Trust-On-First-Use SPKI hashes for paranoid setups.
 - Hardened-runtime entitlements ready for Developer ID signing (see [`Resources/entitlements.plist`](Resources/entitlements.plist)).
 - TOCTOU symlink refusal on cache + support directories.

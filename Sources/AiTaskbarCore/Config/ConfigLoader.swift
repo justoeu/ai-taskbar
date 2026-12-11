@@ -434,6 +434,7 @@ public struct ConfigLoader: Sendable {
         # enabled = true
         # owner_repo = "justoeu/ai-taskbar"
         # include_prereleases = false
+        # check_cli_versions = true   # ask npm/GitHub/Meta for the CLIs' newest version (every 6 h)
 
         """),
         ("[anthropic]", """

@@ -1593,6 +1593,27 @@ section("Updates: config parse") {
            "default owner_repo points at upstream")
     expect(empty.updates.enabled, "default enabled = true")
     expect(!empty.updates.includePrereleases, "default include_prereleases = false")
+    expect(empty.updates.checkCLIVersions, "default check_cli_versions = true")
+    expect(cfg.updates.checkCLIVersions, "check_cli_versions defaults true when absent")
+}
+
+section("CLI versions: feeds + comparison") {
+    let claude = CLILatestSource.npm(package: "@anthropic-ai/claude-code", distTag: "latest")
+    let npm = try CLILatestVersionFetcher.parse(Fixtures.data(Fixtures.npmClaudeCodeDistTags), for: claude)
+    expect(npm == "2.1.341", "npm dist-tags latest")
+    let github = try CLILatestVersionFetcher.parse(Fixtures.data(Fixtures.githubOpencodeRelease),
+                                                   for: .githubRelease(repo: "anomalyco/opencode"))
+    expect(github == "2.5.1", "GitHub tag without v")
+    let muse = try CLILatestVersionFetcher.parse(Fixtures.data(Fixtures.museStableChannel),
+                                                 for: .museChannel("muse-stable"))
+    expect(muse == "1.4.28-R10562.1", "Muse channel version")
+    let codex = CLIInstallation(tool: .codex, version: "0.174.0", source: .npm)
+    expect(CLIVersionStatus(installation: codex, latest: "0.177.0").isUpdateAvailable, "older install flagged")
+    let ahead = CLIInstallation(tool: .claudeCode, version: "2.1.345", source: .vendorInstaller)
+    expect(!CLIVersionStatus(installation: ahead, latest: "2.1.341").isUpdateAvailable, "newer-than-channel not flagged")
+    expect(CLIVersionText.normalized("1.0; rm -rf ~") == nil, "non-version refused")
+    expect(CLIInstallation(tool: .claudeCode, version: "2.1.0", source: .vendorInstaller, channel: "stable")
+        .latestSource == .npm(package: "@anthropic-ai/claude-code", distTag: "stable"), "Claude stable channel")
 }
 
 section("CostMath") {

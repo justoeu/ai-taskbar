@@ -17,6 +17,8 @@ public struct VendorSectionView: View {
     /// The card's accounts when the vendor has several (two Claude logins);
     /// nil or a single member draws no switcher.
     public let group: VendorGroup?
+    /// Installed CLI versions; nil draws no CLI footer.
+    let cliVersions: CLIVersionStore?
 
     /// Re-login and Authorize progress, per ACCOUNT: a multi-account card
     /// keeps its view identity while the switcher changes `vm`, so one
@@ -54,9 +56,11 @@ public struct VendorSectionView: View {
                 thresholds: ThresholdsConfig,
                 cost: CostEstimator,
                 onOpenAnalytics: ((VendorId) -> Void)? = nil,
-                group: VendorGroup? = nil) {
+                group: VendorGroup? = nil,
+                cliVersions: CLIVersionStore? = nil) {
         self.vm = vm
         self.group = group
+        self.cliVersions = cliVersions
         self.thresholds = thresholds
         self.cost = cost
         self.onOpenAnalytics = onOpenAnalytics
@@ -95,6 +99,9 @@ public struct VendorSectionView: View {
                     SparklineView(samples: vm.history, thresholds: thresholds)
                 }
                 CostFooterView(vendorId: vm.vendorId, cost: cost, instanceKey: vm.instanceKey)
+                if let cliVersions {
+                    VendorCLIVersionsFooter(vendorId: vm.vendorId, store: cliVersions)
+                }
                 if vm.vendorId.reportsUtilization {
                     pinToMenuBarSlice
                 }
