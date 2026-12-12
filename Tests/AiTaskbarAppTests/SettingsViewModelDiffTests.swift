@@ -56,6 +56,8 @@ struct SettingsViewModelDiffTests {
             expected: .string(section: "updates", key: "owner_repo", value: "someone/fork")),
         Row(section: "updates", field: "includePrereleases", mutate: { $0.updates.includePrereleases = true },
             expected: .bool(section: "updates", key: "include_prereleases", value: true)),
+        Row(section: "updates", field: "checkCLIVersions", mutate: { $0.updates.checkCLIVersions = false },
+            expected: .bool(section: "updates", key: "check_cli_versions", value: false)),
         // [anthropic]
         Row(section: "anthropic", field: "enabled", mutate: { $0.anthropic.enabled = false },
             expected: .bool(section: "anthropic", key: "enabled", value: false)),

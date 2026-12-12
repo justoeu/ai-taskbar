@@ -32,6 +32,7 @@ notify_at = [90, 100]   # percent thresholds that trigger a notification
 # enabled = true
 # owner_repo = "justoeu/ai-taskbar"
 # include_prereleases = false           # true: read the release list and offer the newest beta/rc too
+# check_cli_versions = true             # false: show installed CLI versions only, never ask npm/GitHub/Meta for the newest
 
 [security]
 # TLS pinning (SPKI hash, Trust-On-First-Use). Empty list = no pinning.

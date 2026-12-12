@@ -537,6 +537,35 @@ path, `/Users/example/.claude-work` → `dd1118a7`, never a real one).
   account added or logged out later raises the "relaunch" banner
   (`ClaudeAccountWatcher`, checked when the popover opens).
 
+### CLI versions — read from disk, never by running the CLI
+
+`docs/SDD-cli-versions.md`. Cards list their vendor's CLI (About lists all,
+opencode included) with the installed version and, when a newer one is
+published, "`<v>` available" plus a copy-the-command button. Rules:
+installed versions come from FILES only (`CLIInstalledVersionReader`: npm
+manifests / Homebrew folders, `ClaudeCLIVersion`, Muse's `.muse-version`,
+Grok's `version.json`, the tail of opencode's log for the install-script
+binary) — never execute a CLI (Muse's launcher self-updates over the
+network when run). Version text passes `CLIVersionText.normalized`.
+Newest versions: npm dist-tags (Claude Code on its `autoUpdatesChannel`,
+Codex, Gemini CLI), GitHub `anomalyco/opencode` (the npm `opencode-ai`
+package is stuck on 1.x), Meta's public Muse channel, Grok's own
+`stable_version` (no network). Fixed hosts, no credentials, `sendBounded`.
+`CLIVersionStore` re-reads installed versions on every popover open and asks
+each feed at most every 6 h, keyed by `CLILatestSource.cacheKey` in
+`UserDefaults`, recording the attempt BEFORE the request (a failing feed is
+not retried per open; the last answer is kept). `[updates] enabled = false`
+or `check_cli_versions = false` stops only the lookups. The feed follows the
+INSTALL SOURCE: a Homebrew copy is compared with `formulae.brew.sh` (a cask
+lags npm; `brew upgrade` cannot install what Homebrew lacks), an npm copy
+with npm, opencode's install-script binary with GitHub. Claude Code's source
+is the location that holds `ClaudeCLIVersion`'s answer (versions folder →
+native, cask folder → Homebrew, manifest → npm). Symlinked files are
+followed; opencode's log is memoized by inode + size and only appended bytes
+are scanned. A build ahead of its
+channel is never "outdated". Antigravity is not covered (no version file, no
+feed) — do not guess it from the language-server version in its log.
+
 ### Claude limit resets — the CLI surface, same rule as OpenAI
 
 `docs/SDD-claude-limit-reset.md`. Claude Code's `/limit-reset` (program

@@ -183,6 +183,10 @@ public final class SettingsViewModel: ObservableObject {
             out.append(.bool(section: "updates", key: "include_prereleases",
                              value: new.updates.includePrereleases))
         }
+        if old.updates.checkCLIVersions != new.updates.checkCLIVersions {
+            out.append(.bool(section: "updates", key: "check_cli_versions",
+                             value: new.updates.checkCLIVersions))
+        }
 
         // [anthropic]
         if old.anthropic.enabled != new.anthropic.enabled {

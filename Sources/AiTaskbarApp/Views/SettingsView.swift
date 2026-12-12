@@ -376,6 +376,11 @@ public struct SettingsView: View {
                        isOn: Binding(
                         get: { viewModel.draft.updates.includePrereleases },
                         set: { viewModel.draft.updates.includePrereleases = $0 }))
+            HelpToggle(label: L10n.localizedString("settings_updates_cli_versions"),
+                       helpKey: "settings_updates_cli_versions_help",
+                       isOn: Binding(
+                        get: { viewModel.draft.updates.checkCLIVersions },
+                        set: { viewModel.draft.updates.checkCLIVersions = $0 }))
         } header: {
             Text(L10n.localizedString("settings_updates"))
         }
