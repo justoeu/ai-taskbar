@@ -477,6 +477,8 @@ Prices per million tokens. **Fast mode** keeps the same model id, so it is detec
 
 **Gemini 4 Argon** (`gemini-4-argon`) is priced at Google's introductory rate ($2 / $10 per 1M in/out, cached input $0.10), valid through 2026-11-30; the standard rate from 2026-12-01 is $4 / $20 (cached $0.20). **Gemini 4 Carbon** (`gemini-4-carbon`) carries the same introductory rate ($2 / $10, cached $0.10) through 2026-11-30 and the same $4 / $20 from 2026-12-01. **Gemini 4 Neon** (`gemini-4-neon`, launched 2026-11-18) is $3 / $15 (cached $0.15) and **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) $1.50 / $7.50 (cached $0.075). Other Gemini 4 variants fall back to a `gemini-4` prefix at the introductory tier. `gemini-3.8-flash` and `gemini-3.6-flash` are $0.75 / $3.75 (cached $0.075) until 2026-12-31, then $1.50 / $7.50. Gemini 3.1 Pro's >200K tier is in the table but not yet applied: the Gemini scanner does not tag long prompts per request ([Gemini API pricing](https://aistudio.google.com/docs/pricing), verified 2026-11-18).
 
+**GPT-6.3 Astra** (`gpt-6.3-astra`, released 2026-12-11) keeps the 6.2 Astra rates: $8 / $40 per 1M in/out (cached $0.40, cache write $10), with the same long-context rule ([OpenAI pricing](https://developers.openai.com/api/docs/pricing), verified 2026-12-12).
+
 **GPT-6.2 Astra** (`gpt-6.2-astra`) is priced at $8 / $40 per 1M in/out (cached $0.40) and **GPT-6.2 Sol** (`gpt-6.2-sol`) at $2 / $10 (cached $0.10); prompts over 272K tokens bill 2x input and 1.5x output for the whole request ([OpenAI pricing](https://developers.openai.com/api/docs/pricing), verified 2026-11-18).
 
 ---
