@@ -125,6 +125,28 @@ struct CostTests {
         #expect(m?.longContextThresholdTokens == 272_000)
     }
 
+    /// GPT-6.3 shares no prefix with any older key (`gpt-6.2-astra` and
+    /// `gpt-6-astra` are not prefixes of it), so a missing entry would leave
+    /// every 6.3 turn unpriced.
+    @Test("GPT-6.3 Astra has explicit current pricing (same as GPT-6.2 Astra)")
+    func lookup_gpt63_astra() {
+        let m = PricingTable.lookup("gpt-6.3-astra", table: PricingTable.openai)
+        #expect(m?.inputPer1M == 8)
+        #expect(m?.outputPer1M == 40)
+        #expect(m?.cacheReadPer1M == 0.4)
+        #expect(m?.cacheCreatePer1M == 10)
+        #expect(m?.longContextThresholdTokens == 272_000)
+        #expect(m?.longContextInputMultiplier == 2)
+        #expect(m?.longContextOutputMultiplier == 1.5)
+    }
+
+    @Test("The healthcare configuration of GPT-6.3 Astra resolves to its rates by prefix")
+    func lookup_gpt63_astra_healthcare() {
+        let m = PricingTable.lookup("gpt-6.3-astra-healthcare", table: PricingTable.openai)
+        #expect(m?.inputPer1M == 8)
+        #expect(m?.outputPer1M == 40)
+    }
+
     /// GPT-6.2 shares no prefix with any older key, so a missing entry would
     /// leave every 6.2 turn unpriced.
     @Test("GPT-6.2 Astra has explicit current pricing (cheaper than GPT-6 Astra)")

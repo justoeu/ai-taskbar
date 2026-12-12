@@ -157,6 +157,16 @@ public enum PricingTable {
     /// OpenAI bills cached input at 10% of input on the models below; current
     /// model pages also document cache writes at 125% of input.
     public static let openai: [String: ModelPricing] = [
+        // GPT-6.3 Astra (released 2026-12-11) — verified against
+        // developers.openai.com/api/docs/pricing and the model page on
+        // 2026-12-12 (standard tier): same rates as 6.2 Astra — $8 / $40,
+        // cache read $0.40, cache write $10 (30 min); prompts over 272K bill
+        // $16 / $0.80 / $60 (2x input/cache, 1.5x output) for the whole
+        // request. `gpt-6.3-astra` is the only id listed (no bare `gpt-6.3`,
+        // no Sol/Terra/Luna yet); `gpt-6.3-astra-healthcare` has the same
+        // rates and resolves here by prefix. No older key is a prefix of
+        // this id, so without it every 6.3 turn is unpriced.
+        "gpt-6.3-astra":   ModelPricing(input: 8, output: 40, cacheRead: 0.4, cacheCreate: 10, longContextThreshold: 272_000, longContextInputMultiplier: 2, longContextOutputMultiplier: 1.5),
         // GPT-6.2 Astra / Sol — verified against
         // developers.openai.com/api/docs/pricing on 2026-11-18 (standard tier):
         // Astra $8 / $40, cache read $0.40, cache write $10 (30 min); CHEAPER
