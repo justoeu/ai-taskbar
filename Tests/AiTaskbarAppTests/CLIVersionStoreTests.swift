@@ -276,8 +276,13 @@ struct CLIVersionStoreTests {
     @Test("an unreadable reminder state starts over instead of failing")
     func reminderCorruptState() async {
         defaults.set(Data("not json".utf8), forKey: CLIVersionStore.nagStateKey)
-        let feed = FeedStub([Self.codexKey: .success("0.177.0")])
+        let feed = FeedStub([Self.codexKey: .success("0.174.0")])
         let store = store([Self.codex], feed: feed)
+        await refresh(store)
+        #expect(store.overdueUpdates.isEmpty)
+        #expect(defaults.data(forKey: CLIVersionStore.nagStateKey) == nil)
+        feed.set(Self.codexKey, .success("0.177.0"))
+        clock.now += CLIVersionStore.latestCheckInterval
         await refresh(store)
         #expect(store.overdueUpdates.isEmpty)
         clock.now += CLIUpdateNag.delay
@@ -285,7 +290,7 @@ struct CLIVersionStoreTests {
         #expect(store.overdueUpdates.count == 1)
     }
 
-    @Test("periodic checks refresh at start and then sleep the check interval; a second start is ignored")
+    @Test("periodic checks refresh at start, then sleep until the feed is due; a second start is ignored")
     func periodicChecks() async {
         let feed = FeedStub([Self.codexKey: .success("0.177.0")])
         let store = store([Self.codex], feed: feed)
@@ -295,12 +300,34 @@ struct CLIVersionStoreTests {
             throw CancellationError()
         }
         store.startPeriodicChecks { _ in sleeps.record(-1) }
-        for _ in 0..<50 where store.pendingRefresh == nil { await Task.yield() }
-        await store.pendingRefresh?.value
-        for _ in 0..<50 where sleeps.values.isEmpty { await Task.yield() }
+        await store.periodicTask?.value
         #expect(store.statuses.first?.latest == "0.177.0")
-        #expect(sleeps.values == [CLIVersionStore.latestCheckInterval])
+        #expect(sleeps.values == [CLIVersionStore.latestCheckInterval + 1])
         store.stopPeriodicChecks()
+    }
+
+    @Test("the next check waits for the earliest feed to fall due, never less than a minute")
+    func nextCheckDelay() async {
+        let feed = FeedStub([Self.codexKey: .success("0.177.0")])
+        let store = store([Self.codex], feed: feed)
+        await refresh(store)
+        clock.now += 2 * 3600
+        #expect(store.delayUntilNextCheck() == 4 * 3600 + 1)
+        clock.now += 4 * 3600
+        #expect(store.delayUntilNextCheck() == 60)
+    }
+
+    @Test("with lookups off, checks wait a full interval and no reminder is shown")
+    func lookupsOff() async {
+        defaults.set([Self.codexKey: "0.177.0"], forKey: CLIVersionStore.latestVersionsKey)
+        let feed = FeedStub([:])
+        let store = store([Self.codex], feed: feed, checksLatest: false)
+        await refresh(store)
+        clock.now += 3 * CLIUpdateNag.delay
+        await refresh(store)
+        #expect(store.overdueUpdates.isEmpty)
+        #expect(store.delayUntilNextCheck() == CLIVersionStore.latestCheckInterval)
+        #expect(feed.callCount == 0)
     }
 }
 

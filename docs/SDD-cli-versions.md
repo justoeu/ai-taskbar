@@ -51,7 +51,11 @@ names the embedded language server, not the CLI) and has no public feed.
   `-R<build>` suffix compares as a SemVer prerelease (numeric build).
 - **Cadence:** installed versions are re-read every time the popover opens
   (off the main actor), and `CLIVersionStore.startPeriodicChecks` refreshes
-  at launch and every 6 h even while the popover stays closed. Each feed is asked at most every 6 h; the attempt is
+  at launch and then whenever the earliest feed falls due again
+  (`delayUntilNextCheck`: from the stored attempt dates, +1 s, clamped to
+  60 s…6 h; a fixed 6 h sleep woke a hair early and skipped every feed, so
+  lookups ran every 12 h), on `ContinuousClock` so a Mac that slept checks
+  on wake. Each feed is asked at most every 6 h; the attempt is
   recorded before the request, so a failing feed is not retried on every
   open, and a failure keeps the last answer. Answers and attempt dates are
   kept in `UserDefaults` per feed (`cacheKey`, e.g. `npm:@openai/codex@latest`)
@@ -97,6 +101,9 @@ names the embedded language server, not the CLI) and has no public feed.
   those CLIs publishes a version newer than the dismissed one.
 - Pure rules in `CLIUpdateNag` (Core); the store applies them on every
   publish (each popover open and each periodic refresh).
+- With lookups off (`enabled = false` / `check_cli_versions = false`) there
+  is no reminder: it would rest on cached answers the user chose not to
+  refresh. An unreadable state is removed (logged once) and starts over.
 
 ## 5. Code
 
