@@ -219,6 +219,23 @@ Two conventions came out of that cleanup:
 - **Don't reach for `@available(deprecated:)` to hide a warning you could fix.**
   See above for why it usually doesn't even hide it.
 
+## Documentation layout
+
+The README is the product page (~150 lines): pitch, features as one-liners,
+install, the providers table, a minimal config, a troubleshooting table and a
+short privacy list. Depth goes elsewhere, and the README links to it:
+
+- `docs/providers.md` — what each card reads, setup and every recovery path
+- `docs/pricing.md` — cost estimates and price tables
+- `docs/how-it-works.md` — refresh cycle, CLI versions, status sources, pins,
+  data locations, the full privacy & security list
+- `CONTRIBUTING.md` — toolchain, build, tests, signing, releasing
+- `docs/SDD-*.md` — design records per feature
+
+A new feature gets one line in the README's Features list and its details in
+the matching `docs/` page. Do not grow the README back into a manual (it had
+reached 906 lines). Release notes live in GitHub Releases, not the README.
+
 ## Build commands
 
 ```bash
@@ -1245,8 +1262,8 @@ skipped.
   `APPLE_ID`/`APPLE_TEAM_ID`/`APPLE_PASSWORD`). CI deliberately has no signing
   secrets — see "Releasing / versioning".
 - **The Gemini card's API source is heartbeat/quota only — per-model usage
-  comes from local client records, never from a Google API** (see README
-  "Google Gemini — limited"). The consumer Gemini app subscription
+  comes from local client records, never from a Google API** (see
+  `docs/providers.md`, "Google Gemini"). The consumer Gemini app subscription
   (Plus/Pro/Ultra) has no public usage API; the developer Cloud Monitoring
   API measures GCP-project API requests, not the subscription; Code Assist's
   `cloudcode-pa…v1internal:retrieveUserQuota` is undocumented and retired for
