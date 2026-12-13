@@ -26,7 +26,7 @@
 "no_usage_windows" = "No usage windows reported by the API. The endpoint may have changed schema.";
 "no_credentials_short" = "No credentials — set up in config.toml to enable.";
 "no_credentials_for_vendor_fmt" = "No credentials configured for %@.";
-"no_credentials_hint" = "Set the API key in config (footer → Config) or export the env var before launching.";
+"no_credentials_hint" = "Add the API key in Settings (gear icon at the bottom of this window).";
 "showing_cached_data" = "Showing last cached data:";
 "stale_help" = "Showing cached data — last live fetch failed.";
 "no_credentials_help" = "No credentials configured.";
