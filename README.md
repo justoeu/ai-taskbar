@@ -43,13 +43,13 @@ server**.
 - Every Claude Code config folder (`~/.claude`, `~/.claude-work`, …) is found automatically and shown in the same card, with ‹ › to switch. Analytics offers **All** plus one view per account. [Details](docs/providers.md#several-claude-accounts-on-one-mac)
 
 **Limit resets**
-- When a window is above 90% and you have a reset available, the Claude, Codex and Z.AI cards offer **Use a reset** — always behind a confirmation, never automatic.
+- When a window is above 90% and you have a reset available, the Claude, Codex and Z.AI cards offer a **Use … reset** button (for example "Use weekly reset (1)") — always behind a confirmation, never automatic.
 
 **CLI versions**
-- Each card shows the version of its vendor's CLI on this Mac (Claude Code, Codex, Gemini CLI, Muse, Grok CLI; opencode in About) and flags a newer release, with a button that copies the upgrade command. A CLI left outdated for a day raises a reminder at the top of the popover. Versions are read from the CLIs' own files — no CLI is ever run. [Details](docs/how-it-works.md#cli-versions)
+- Each card shows the version of its vendor's CLI on this Mac (Claude Code, Codex, Gemini CLI, Muse, Grok CLI; opencode in About) and flags a newer release, with a button that copies the upgrade command (Muse updates itself; Grok has no documented command). A CLI left outdated for a day raises a reminder at the top of the popover. Versions are read from the CLIs' own files — no CLI is ever run. [Details](docs/how-it-works.md#cli-versions)
 
 **Service status**
-- Live incidents and maintenance from each provider's official status page, in one panel.
+- Live incidents and maintenance from the providers' official status pages, in one panel (Z.AI has none; Muse links to Meta's page).
 
 **Everyday comforts**
 - English, Português (Brasil) and Español.
@@ -60,7 +60,7 @@ server**.
 
 1. Download the DMG for your Mac from [Releases](https://github.com/justoeu/ai-taskbar/releases):
    `ai-taskbar-X.Y.Z-arm64.dmg` (Apple Silicon) or `ai-taskbar-X.Y.Z.dmg` (universal, Intel + Apple Silicon).
-2. Open it and drag **AI Taskbar.app** to **/Applications**.
+2. Open it and drag **AiTaskbar.app** to **/Applications**.
 3. Launch it. Release DMGs are signed and notarized by Apple, so there is no Gatekeeper warning.
 
 **Updates:** the app checks GitHub at launch and once a day, and shows a banner
@@ -93,8 +93,8 @@ Code or Codex. What each card shows, and why, is in
 ## Configuration
 
 Settings live in `~/Library/Application Support/ai-taskbar/config.toml`. Most of
-them are in the in-app **Settings**; click **Config** in the popover footer to
-edit the file. Missing sections are added on launch and your edits are kept.
+them are in the in-app **Settings** (gear icon in the popover footer); the rest
+you edit in the file with any text editor. Missing sections are added on launch and your edits are kept.
 The full schema, with comments, is in [`config.example.toml`](config.example.toml).
 
 ```toml
@@ -130,8 +130,8 @@ notify_at = [90, 100]            # notify once per window at these percentages
 
 ## Privacy & security
 
-- Runs entirely on your Mac: no telemetry, no analytics, no server of ours. It only talks to each provider's own API, to GitHub (app updates) and to public package feeds (CLI versions, no credentials sent).
-- Logins are read, never copied: Claude's stays in the Keychain, and CLI logins are never refreshed or rewritten unless you opt in.
+- Runs entirely on your Mac: no telemetry, no analytics, no server of ours. It only talks to each provider's own API, console and status page, to GitHub (app updates) and to public package feeds (CLI versions, no credentials sent).
+- CLI logins are read in place, never refreshed or rewritten unless you opt in; Claude's stays in the Keychain. The one copy is Muse's: Muse rewrites its Keychain item on every update, so the app keeps an encrypted copy bound to this Mac.
 - API keys are encrypted and bound to this Mac; config and cache files are `0600`.
 - Configurable hosts are allow-listed, and TLS pinning is available.
 - Cached responses keep usage numbers only: account ids and e-mail are stripped from OpenAI's.
