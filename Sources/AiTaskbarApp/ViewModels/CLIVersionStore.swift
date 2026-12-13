@@ -18,13 +18,25 @@ import AiTaskbarCore
 ///   `check_cli_versions = false` stops the network lookups only. Grok's
 ///   newest version is what the CLI itself wrote to disk, so it shows either
 ///   way.
+/// - Besides every popover open, `startPeriodicChecks` refreshes at launch
+///   and again whenever the next feed falls due (`delayUntilNextCheck`, from
+///   the stored attempt dates — a fixed 6 h sleep woke a hair early and
+///   skipped every feed, so lookups ran every 12 h), on a continuous clock
+///   so a sleeping Mac checks on wake. A CLI's "outdated since" clock
+///   (`CLIUpdateNag`) therefore runs while the popover stays closed.
+/// - `overdueUpdates` feeds the reminder at the top of the popover: CLIs
+///   outdated for 24 h or more, minus the versions the user dismissed. With
+///   lookups off there is no reminder: it would rest on cached answers the
+///   user chose not to refresh.
 @MainActor
 public final class CLIVersionStore: ObservableObject {
     @Published public private(set) var statuses: [CLIVersionStatus] = []
+    @Published public private(set) var overdueUpdates: [CLIOverdueUpdate] = []
 
     public static let latestCheckInterval: TimeInterval = 6 * 3600
     static let latestVersionsKey = "cliLatestVersions"
     static let latestCheckedAtKey = "cliLatestCheckedAt"
+    static let nagStateKey = "cliUpdateNagState"
 
     private let checksLatest: Bool
     private let readInstalled: @Sendable () -> [CLIInstallation]
@@ -32,6 +44,9 @@ public final class CLIVersionStore: ObservableObject {
     private let defaults: UserDefaults
     private let now: () -> Date
     private var inFlight: Task<Void, Never>?
+    private var periodic: Task<Void, Never>?
+    /// Internal so tests can await the loop.
+    var periodicTask: Task<Void, Never>? { periodic }
 
     public init(checksLatest: Bool,
                 readInstalled: @escaping @Sendable () -> [CLIInstallation],
@@ -73,6 +88,62 @@ public final class CLIVersionStore: ObservableObject {
             await self?.performRefresh()
             self?.inFlight = nil
         }
+    }
+
+    /// Refreshes now and then each time a feed falls due, until stopped or
+    /// the store is released. A second call is ignored. `sleep` is injected
+    /// for tests; the default uses `ContinuousClock`, which keeps counting
+    /// while the Mac sleeps.
+    public func startPeriodicChecks(
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
+            try await Task.sleep(for: .seconds(seconds))
+        }
+    ) {
+        guard periodic == nil else { return }
+        periodic = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let delay = await self?.refreshAndNextDelay() else { return }
+                do {
+                    try await sleep(delay)
+                } catch {
+                    return // cancelled
+                }
+            }
+        }
+    }
+
+    private func refreshAndNextDelay() async -> TimeInterval {
+        refresh()
+        await inFlight?.value
+        return delayUntilNextCheck()
+    }
+
+    /// Seconds until the earliest installed CLI's feed is due again, plus a
+    /// second so `dueSources` sees it due; between 60 s and one interval.
+    /// With lookups off, or nothing to look up, one interval.
+    func delayUntilNextCheck() -> TimeInterval {
+        let interval = Self.latestCheckInterval
+        guard checksLatest else { return interval }
+        let current = now()
+        let attempts = checkedAt
+        let keys = statuses.compactMap { $0.installation.latestSource.cacheKey }
+        let dates = keys.compactMap { attempts[$0] }.filter { $0 <= current }
+        guard dates.count == keys.count, let earliest = dates.min() else { return interval }
+        let wait = earliest.addingTimeInterval(interval).timeIntervalSince(current) + 1
+        return min(max(wait, 60), interval + 1)
+    }
+
+    /// Stops `startPeriodicChecks`.
+    public func stopPeriodicChecks() {
+        periodic?.cancel()
+        periodic = nil
+    }
+
+    /// Hides the reminder for the versions it lists now.
+    public func dismissOverdueUpdates() {
+        let next = CLIUpdateNag.dismissing(nagState, overdue: overdueUpdates)
+        saveNagState(next)
+        overdueUpdates = CLIUpdateNag.overdue(next, statuses: statuses, now: now())
     }
 
     /// Internal so tests can await a `refresh()`.
@@ -146,6 +217,45 @@ public final class CLIVersionStore: ObservableObject {
             return CLIVersionStatus(installation: installation, latest: latest)
         }
         if next != statuses { statuses = next }
+        updateNag()
+    }
+
+    /// Advances the "outdated since" clocks and recomputes the reminder.
+    /// Runs on every publish, so the 24 h threshold is checked at each
+    /// popover open and each periodic refresh.
+    private func updateNag() {
+        guard checksLatest else {
+            if !overdueUpdates.isEmpty { overdueUpdates = [] }
+            return
+        }
+        let current = now()
+        let previous = nagState
+        let next = CLIUpdateNag.advance(previous, statuses: statuses, now: current)
+        if next != previous { saveNagState(next) }
+        let overdue = CLIUpdateNag.overdue(next, statuses: statuses, now: current)
+        if overdue != overdueUpdates { overdueUpdates = overdue }
+    }
+
+    /// A missing or unreadable value starts over (worst case: the reminder
+    /// waits another 24 h); it holds only dates and version strings.
+    private var nagState: CLIUpdateNagState {
+        guard let data = defaults.data(forKey: Self.nagStateKey) else { return CLIUpdateNagState() }
+        do {
+            return try JSONDecoder().decode(CLIUpdateNagState.self, from: data)
+        } catch {
+            // Removed, so the error is logged once, not on every open.
+            AppLog.updates.error("CLI update reminder state unreadable, starting over: \(String(describing: error), privacy: .public)")
+            defaults.removeObject(forKey: Self.nagStateKey)
+            return CLIUpdateNagState()
+        }
+    }
+
+    private func saveNagState(_ state: CLIUpdateNagState) {
+        do {
+            defaults.set(try JSONEncoder().encode(state), forKey: Self.nagStateKey)
+        } catch {
+            AppLog.updates.error("CLI update reminder state not saved: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Per entry, so one value of the wrong type drops only itself.

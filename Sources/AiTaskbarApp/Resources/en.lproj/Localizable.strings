@@ -516,3 +516,10 @@
 "cli_updates_itself" = "A newer version is published. This CLI updates itself the next time it runs.";
 "settings_updates_cli_versions" = "Check for newer CLI versions";
 "settings_updates_cli_versions_help" = "Asks npm, Homebrew, GitHub and Meta, at most every 6 hours, for the newest version of the installed CLIs (Claude Code, Codex, Gemini CLI, Muse, opencode). Installed versions are read from disk either way.";
+
+// CLI update reminder (top of the popover, after 24 h outdated)
+"cli_reminder_title_one_fmt" = "%@ has a newer version. Consider updating!";
+"cli_reminder_title_many_fmt" = "%ld CLIs have newer versions. Consider updating!";
+"cli_reminder_detail_fmt" = "%1$@ · outdated for %2$@";
+"cli_reminder_show" = "View";
+"cli_reminder_dismiss" = "Hide until a newer version comes out";
