@@ -25,12 +25,17 @@ struct CLIVersionLine: View {
                 .font(.caption.monospacedDigit())
             Spacer(minLength: 4)
             if status.isUpdateAvailable, let latest = status.latest {
-                Label(L10n.localizedString("cli_update_available_fmt", latest),
-                      systemImage: "arrow.up.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .lineLimit(1)
-                    .help(Self.updateHelp(status))
+                // A long version (Muse's "1.4.28-R10562.1") does not fit
+                // with "available": show the bare version instead of "…".
+                ViewThatFits(in: .horizontal) {
+                    Label(L10n.localizedString("cli_update_available_fmt", latest),
+                          systemImage: "arrow.up.circle.fill")
+                    Label(latest, systemImage: "arrow.up.circle.fill")
+                }
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .lineLimit(1)
+                .help(L10n.localizedString("cli_update_available_fmt", latest) + "\n" + Self.updateHelp(status))
                 if let command = status.installation.updateCommand {
                     Button {
                         Self.copy(command)
@@ -112,4 +117,104 @@ struct AllCLIVersionsSection: View {
             )
         }
     }
+}
+
+/// Top-of-popover reminder: CLIs outdated for 24 h or more
+/// (`CLIUpdateNag`). Observes the store itself, so the popover body does not
+/// re-render on version changes; draws nothing (no divider either) when
+/// nothing is overdue.
+struct CLIUpdateReminderBanner: View {
+    @ObservedObject var store: CLIVersionStore
+    let onShow: () -> Void
+
+    var body: some View {
+        let overdue = store.overdueUpdates
+        if !overdue.isEmpty {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "arrow.up.circle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Self.title(overdue))
+                        .font(.subheadline)
+                        .lineLimit(1)
+                    Text(Self.detail(overdue, now: Date()))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .help(Self.fullList(overdue))
+                Spacer(minLength: 4)
+                Button(action: onShow) {
+                    L10n.text("cli_reminder_show")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                Button {
+                    store.dismissOverdueUpdates()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.borderless)
+                .help(L10n.localizedString("cli_reminder_dismiss"))
+                .accessibilityLabel(L10n.localizedString("cli_reminder_dismiss"))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.orange.opacity(0.1))
+            Divider()
+        }
+    }
+
+    static func title(_ overdue: [CLIOverdueUpdate]) -> String {
+        if overdue.count == 1, let only = overdue.first {
+            return L10n.localizedString("cli_reminder_title_one_fmt", only.status.tool.displayName)
+        }
+        return L10n.localizedString("cli_reminder_title_many_fmt", overdue.count)
+    }
+
+    /// One CLI: "0.177.3 → 0.177.4 · outdated for 2 days". Several: their
+    /// names and the oldest wait.
+    static func detail(_ overdue: [CLIOverdueUpdate], now: Date) -> String {
+        let what: String
+        if overdue.count == 1, let only = overdue.first {
+            what = "\(only.status.installation.version) → \(only.status.latest ?? "")"
+        } else {
+            what = listFormatter.string(from: overdue.map(\.status.tool.displayName))
+                ?? overdue.map(\.status.tool.displayName).joined(separator: ", ")
+        }
+        let oldest = overdue.map(\.since).min() ?? now
+        return L10n.localizedString("cli_reminder_detail_fmt", what, waitText(since: oldest, now: now))
+    }
+
+    /// "2 days" / "1 day, 3 hours" style, at least one day by construction.
+    static func waitText(since: Date, now: Date) -> String {
+        durationFormatter.string(from: max(0, now.timeIntervalSince(since))) ?? ""
+    }
+
+    static func fullList(_ overdue: [CLIOverdueUpdate]) -> String {
+        overdue.map { item in
+            "\(item.status.tool.displayName) \(item.status.installation.version) → \(item.status.latest ?? "")"
+        }.joined(separator: "\n")
+    }
+
+    /// Locale captured at first use, after the L10n override is applied
+    /// (same rule as the popover's relative formatter).
+    private static let listFormatter: ListFormatter = {
+        let f = ListFormatter()
+        f.locale = L10n.effectiveLocale
+        return f
+    }()
+
+    private static let durationFormatter: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        var calendar = Calendar.current
+        calendar.locale = L10n.effectiveLocale
+        f.calendar = calendar
+        f.unitsStyle = .full
+        f.allowedUnits = [.day, .hour]
+        f.maximumUnitCount = 1
+        return f
+    }()
 }

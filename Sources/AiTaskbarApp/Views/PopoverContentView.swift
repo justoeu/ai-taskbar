@@ -23,6 +23,8 @@ public struct PopoverContentView: View {
     /// Drives the opacity dissolve when the popover opens.
     @State private var hasAppeared = false
     @State private var overlay: Overlay?
+    /// Set by the CLI reminder's "View": About opens scrolled to the CLIs.
+    @State private var aboutShowsCLIs = false
     /// Whether `popoverDidOpen` ran without a matching `popoverDidClose`.
     @State private var isOpenHandled = false
     @ObservedObject private var confirmations = ConfirmationCenter.shared
@@ -157,6 +159,12 @@ public struct PopoverContentView: View {
                     updateAvailableBanner
                     Divider()
                 }
+                if let cliVersions {
+                    CLIUpdateReminderBanner(store: cliVersions) {
+                        aboutShowsCLIs = true
+                        overlay = .about
+                    }
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         // Fallback anchor when the list is empty.
@@ -257,8 +265,10 @@ public struct PopoverContentView: View {
                     AboutView(
                         onDone: { self.overlay = nil },
                         onQuit: onQuit,
-                        cliVersions: cliVersions
+                        cliVersions: cliVersions,
+                        scrollsToCLIs: aboutShowsCLIs
                     )
+                    .onDisappear { aboutShowsCLIs = false }
                     .transition(overlayTransition)
                 case .settings:
                     SettingsView { self.overlay = nil }

@@ -7,6 +7,8 @@ public struct AboutView: View {
     public let onQuit: () -> Void
     /// Installed CLI versions; nil omits the section.
     let cliVersions: CLIVersionStore?
+    /// Opened from the CLI reminder: scroll to the CLI list.
+    let scrollsToCLIs: Bool
     @EnvironmentObject var updates: UpdateChecker
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showQuitConfirmation = false
@@ -14,12 +16,16 @@ public struct AboutView: View {
     public init(
         onDone: @escaping () -> Void,
         onQuit: @escaping () -> Void = { NSApplication.shared.terminate(nil) },
-        cliVersions: CLIVersionStore? = nil
+        cliVersions: CLIVersionStore? = nil,
+        scrollsToCLIs: Bool = false
     ) {
         self.onDone = onDone
         self.onQuit = onQuit
         self.cliVersions = cliVersions
+        self.scrollsToCLIs = scrollsToCLIs
     }
+
+    static let cliSectionID = "about-cli-versions"
 
     /// Read once from the binary's own code signature (Developer ID leaf
     /// cert). Ad-hoc/dev builds have no cert chain → nil → line is omitted.
@@ -126,6 +132,7 @@ public struct AboutView: View {
 
             Divider().padding(.horizontal, 40)
 
+            ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
                     L10n.text("about_description")
@@ -137,6 +144,7 @@ public struct AboutView: View {
 
                     if let cliVersions {
                         AllCLIVersionsSection(store: cliVersions)
+                            .id(Self.cliSectionID)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -165,6 +173,16 @@ public struct AboutView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, 24)
+            }
+            .onAppear {
+                guard scrollsToCLIs else { return }
+                // After layout, like the popover's own first-card scroll.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                        proxy.scrollTo(Self.cliSectionID, anchor: .top)
+                    }
+                }
+            }
             }
 
             HStack(spacing: 12) {

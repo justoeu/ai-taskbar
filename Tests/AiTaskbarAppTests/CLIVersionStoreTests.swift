@@ -221,4 +221,93 @@ struct CLIVersionStoreTests {
             }
         }
     }
+
+    // MARK: - Update reminder
+
+    @Test("the reminder lists an outdated CLI only after 24 h, and the clock survives a relaunch")
+    func reminderAfterADay() async {
+        let feed = FeedStub([Self.codexKey: .success("0.177.0")])
+        let first = store([Self.codex], feed: feed)
+        await refresh(first)
+        #expect(first.overdueUpdates.isEmpty)
+
+        clock.now += CLIUpdateNag.delay - 60
+        await refresh(first)
+        #expect(first.overdueUpdates.isEmpty)
+
+        clock.now += 60
+        let relaunched = store([Self.codex], feed: feed)
+        await refresh(relaunched)
+        #expect(relaunched.overdueUpdates.map(\.status.tool) == [.codex])
+        #expect(relaunched.overdueUpdates.first?.since == Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    @Test("dismissing hides the reminder until a newer version is published")
+    func reminderDismissal() async {
+        let feed = FeedStub([Self.codexKey: .success("0.177.0")])
+        let store = store([Self.codex], feed: feed)
+        await refresh(store)
+        clock.now += CLIUpdateNag.delay
+        await refresh(store)
+        #expect(store.overdueUpdates.count == 1)
+
+        store.dismissOverdueUpdates()
+        #expect(store.overdueUpdates.isEmpty)
+        clock.now += 60
+        await refresh(store)
+        #expect(store.overdueUpdates.isEmpty)
+
+        feed.set(Self.codexKey, .success("0.178.0"))
+        clock.now += CLIVersionStore.latestCheckInterval
+        await refresh(store)
+        #expect(store.overdueUpdates.first?.status.latest == "0.178.0")
+    }
+
+    @Test("an up-to-date CLI never shows the reminder")
+    func reminderUpToDate() async {
+        let feed = FeedStub([Self.codexKey: .success("0.174.0")])
+        let store = store([Self.codex], feed: feed)
+        await refresh(store)
+        clock.now += 3 * CLIUpdateNag.delay
+        await refresh(store)
+        #expect(store.overdueUpdates.isEmpty)
+    }
+
+    @Test("an unreadable reminder state starts over instead of failing")
+    func reminderCorruptState() async {
+        defaults.set(Data("not json".utf8), forKey: CLIVersionStore.nagStateKey)
+        let feed = FeedStub([Self.codexKey: .success("0.177.0")])
+        let store = store([Self.codex], feed: feed)
+        await refresh(store)
+        #expect(store.overdueUpdates.isEmpty)
+        clock.now += CLIUpdateNag.delay
+        await refresh(store)
+        #expect(store.overdueUpdates.count == 1)
+    }
+
+    @Test("periodic checks refresh at start and then sleep the check interval; a second start is ignored")
+    func periodicChecks() async {
+        let feed = FeedStub([Self.codexKey: .success("0.177.0")])
+        let store = store([Self.codex], feed: feed)
+        let sleeps = SleepRecorder()
+        store.startPeriodicChecks { seconds in
+            sleeps.record(seconds)
+            throw CancellationError()
+        }
+        store.startPeriodicChecks { _ in sleeps.record(-1) }
+        for _ in 0..<50 where store.pendingRefresh == nil { await Task.yield() }
+        await store.pendingRefresh?.value
+        for _ in 0..<50 where sleeps.values.isEmpty { await Task.yield() }
+        #expect(store.statuses.first?.latest == "0.177.0")
+        #expect(sleeps.values == [CLIVersionStore.latestCheckInterval])
+        store.stopPeriodicChecks()
+    }
 }
+
+private final class SleepRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [TimeInterval] = []
+    func record(_ value: TimeInterval) { lock.withLock { recorded.append(value) } }
+    var values: [TimeInterval] { lock.withLock { recorded } }
+}
+

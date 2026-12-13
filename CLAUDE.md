@@ -551,8 +551,8 @@ Newest versions: npm dist-tags (Claude Code on its `autoUpdatesChannel`,
 Codex, Gemini CLI), GitHub `anomalyco/opencode` (the npm `opencode-ai`
 package is stuck on 1.x), Meta's public Muse channel, Grok's own
 `stable_version` (no network). Fixed hosts, no credentials, `sendBounded`.
-`CLIVersionStore` re-reads installed versions on every popover open and asks
-each feed at most every 6 h, keyed by `CLILatestSource.cacheKey` in
+`CLIVersionStore` re-reads installed versions on every popover open (and at
+launch + every 6 h via `startPeriodicChecks`) and asks each feed at most every 6 h, keyed by `CLILatestSource.cacheKey` in
 `UserDefaults`, recording the attempt BEFORE the request (a failing feed is
 not retried per open; the last answer is kept). `[updates] enabled = false`
 or `check_cli_versions = false` stops only the lookups. The feed follows the
@@ -563,7 +563,11 @@ is the location that holds `ClaudeCLIVersion`'s answer (versions folder →
 native, cask folder → Homebrew, manifest → npm). Symlinked files are
 followed; opencode's log is memoized by inode + size and only appended bytes
 are scanned. A build ahead of its
-channel is never "outdated". Antigravity is not covered (no version file, no
+channel is never "outdated". A CLI outdated for 24 h (clock from the first
+time the app SAW it outdated, `CLIUpdateNag`, persisted; cleared when seen
+up to date or uninstalled; a newer release does not restart it) raises an
+orange reminder at the top of the popover; × dismisses the versions shown
+until a newer one appears. Antigravity is not covered (no version file, no
 feed) — do not guess it from the language-server version in its log.
 
 ### Claude limit resets — the CLI surface, same rule as OpenAI
