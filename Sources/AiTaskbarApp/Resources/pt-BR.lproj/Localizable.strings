@@ -25,7 +25,7 @@
 "no_usage_windows" = "Nenhuma janela de uso reportada pela API. O endpoint pode ter mudado de schema.";
 "no_credentials_short" = "Sem credenciais — configure em config.toml para ativar.";
 "no_credentials_for_vendor_fmt" = "Sem credenciais configuradas para %@.";
-"no_credentials_hint" = "Defina a chave de API no config (rodapé → Config) ou exporte a variável de ambiente antes de abrir o app.";
+"no_credentials_hint" = "Adicione a chave de API em Ajustes (ícone de engrenagem no rodapé desta janela).";
 "showing_cached_data" = "Mostrando dados em cache:";
 "stale_help" = "Dados em cache — última busca falhou.";
 "no_credentials_help" = "Sem credenciais configuradas.";
