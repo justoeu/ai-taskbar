@@ -1,7 +1,7 @@
 import Foundation
 
 /// USD price per 1 million tokens. Values reflect the public price lists as of
-/// 2026-09-05 (Claude: 2026-11-09; GPT-6.x and Gemini 3.x/4: 2026-11-18); intentionally conservative when a model isn't listed. Update as
+/// 2026-09-05, with later checks documented alongside individual entries. Update as
 /// new models ship.
 ///
 /// The runtime-consulted tables are the ones a local log scanner prices
@@ -56,6 +56,13 @@ public struct ModelPricing: Sendable, Equatable {
 }
 
 public enum PricingTable {
+    // Claude 5.6 — platform.claude.com/docs/en/about-claude/pricing, 2026-12-22.
+    // The bare 5 prefixes would overprice Opus and double Sonnet cache reads.
+    private static let opus56 = ModelPricing(input: 4, output: 20, cacheRead: 0.2,
+                                            cacheCreate: 5, cacheCreate1h: 8, fastModeMultiplier: 2)
+    private static let sonnet56 = ModelPricing(input: 2, output: 10, cacheRead: 0.1,
+                                              cacheCreate: 2.5, cacheCreate1h: 4)
+
     /// Anthropic — Claude family. Consumed by `ClaudeSessionScanner`.
     public static let anthropic: [String: ModelPricing] = [
         // Fable/Mythos 5.2 — CHEAPER than 5.1: $8 in / $40 out, cache writes
@@ -82,6 +89,8 @@ public enum PricingTable {
         // Fable/Mythos 5.0 legacy logs.
         "claude-fable-5":        ModelPricing(input: 10, output: 50, cacheRead: 1.0, cacheCreate: 12.5, cacheCreate1h: 20),
         "claude-mythos-5":       ModelPricing(input: 10, output: 50, cacheRead: 1.0, cacheCreate: 12.5, cacheCreate1h: 20),
+        "claude-opus-5-6":       opus56,
+        "claude-opus-5.6":       opus56,
         // Opus 5.5 — CHEAPER than Opus 5: $4 in / $20 out, and cache hits at
         // 0.05x base ($0.20) instead of the usual 0.1x. Verified against
         // platform.claude.com/docs/en/about-claude/pricing on 2026-09-28; it
@@ -101,9 +110,7 @@ public enum PricingTable {
         // Opus 4.5–4.8 — repriced to $5 in / $25 out (down from the 4.0/4.1 tier).
         // Each version is listed explicitly so the `claude-opus-4` prefix below
         // (which still serves the legacy 4.0/4.1 at $15/$75) doesn't shadow them.
-        // Among Opus, fast mode exists only on Opus 5.5, Opus 5 and Opus 4.8:
-        // $8/$40 on 5.5 and $10/$50 on the other two — exactly 2x their
-        // standard rates. (Fable/Mythos 5.2 above have it too.)
+        // Opus 4.8 fast mode costs $10/$50, twice the standard rates.
         // Opus 4.7 rejects `speed: "fast"`; Opus 4.6 runs it at standard
         // speed and standard price, so neither carries a multiplier.
         "claude-opus-4-8":       ModelPricing(input: 5,  output: 25, cacheRead: 0.5, cacheCreate: 6.25, cacheCreate1h: 10,
@@ -113,6 +120,8 @@ public enum PricingTable {
         "claude-opus-4-5":       ModelPricing(input: 5,  output: 25, cacheRead: 0.5, cacheCreate: 6.25, cacheCreate1h: 10),
         // Legacy Opus 4.0 / 4.1 — prefix fallback for any unlisted claude-opus-4*.
         "claude-opus-4":         ModelPricing(input: 15, output: 75, cacheRead: 1.5, cacheCreate: 18.75, cacheCreate1h: 30),
+        "claude-sonnet-5-6":     sonnet56,
+        "claude-sonnet-5.6":     sonnet56,
         // Sonnet 5 — the live Anthropic catalog still lists $2/$10 as of
         // 2026-09-05. Prefer the current source of truth over the earlier
         // announcement that described this tier as introductory.

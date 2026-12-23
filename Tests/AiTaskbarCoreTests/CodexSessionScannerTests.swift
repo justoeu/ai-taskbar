@@ -121,6 +121,20 @@ struct CodexSessionScannerTests {
         #expect(abs(longUSD - 32.176_008) < 0.000_001)
     }
 
+    @Test("GPT-6.3 Astra counts cached input toward the 272K boundary and reprices the whole turn")
+    func astra63_long_context_pricing_boundary() {
+        let now = Date(timeIntervalSince1970: 1_784_000_000)
+        let timestamp = ISO8601DateFormatter().string(from: now)
+        func cost(input: Int) -> Double {
+            let result = scan(rollout(model: "gpt-6.3-astra", timestamp: timestamp,
+                                      input: input, cached: 100_000, output: 1_000), now: now)
+            return CostAggregator.price(totals: result.today, table: PricingTable.openai).0
+        }
+        // 172K fresh + 100K cached + 1K output at $8/$0.40/$40, then $16/$0.80/$60.
+        #expect(abs(cost(input: 272_000) - 1.456) < 1e-9)
+        #expect(abs(cost(input: 272_001) - 2.892016) < 1e-9)
+    }
+
     @Test("GPT-5.6 Cyber long-context pricing starts only above 272K input tokens")
     func cyber_long_context_pricing_boundary() {
         let now = Date(timeIntervalSince1970: 1_784_000_000)
