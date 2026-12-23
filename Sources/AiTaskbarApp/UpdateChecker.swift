@@ -550,7 +550,7 @@ public final class UpdateChecker: ObservableObject {
                 self.failOpening(L10n.localizedString("updates_open_changed"))
                 return
             }
-            self.openDMG(localURL) { error in
+            self.openDMG(localURL) { [self] error in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     if let error {

@@ -2,20 +2,22 @@
 
 # Cost estimates & pricing
 
-Daily and 7-day costs are computed **locally** from the CLI transcripts (`~/.claude/projects`, `~/.codex/sessions`, opencode's database) and the per-model price table in `PricingTable.swift`, checked against the vendors' published rates (Claude: [platform.claude.com pricing](https://platform.claude.com/docs/en/about-claude/pricing), last verified 2026-11-09).
+Daily and 7-day costs are computed **locally** from the CLI transcripts (`~/.claude/projects`, `~/.codex/sessions`, opencode's database) and the per-model price table in `PricingTable.swift`. We verified the Opus and Sonnet 5.6 rates against [Anthropic's pricing](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-22.
 
 | Claude model | Input | Output | Cache write 5m / 1h | Cache read | Fast mode (in / out) |
 |---|---|---|---|---|---|
 | Fable 5.2 · Mythos 5.2 | $8 | $40 | $10 / $16 | $0.20 | $16 / $80 |
 | Fable 5.1 · Mythos 5.1 | $10 | $50 | $12.50 / $20 | $0.25 | — |
-| Opus 5.5 | $4 | $20 | $5 / $8 | $0.20 | $8 / $40 |
+| Opus 5.6 · Opus 5.5 | $4 | $20 | $5 / $8 | $0.20 | $8 / $40 |
 | Opus 5 · Opus 4.8 | $5 | $25 | $6.25 / $10 | $0.50 | $10 / $50 |
-| Sonnet 5.5 | $2 | $10 | $2.50 / $4 | $0.10 | — |
+| Sonnet 5.6 · Sonnet 5.5 | $2 | $10 | $2.50 / $4 | $0.10 | — |
 | Sonnet 5 | $2 | $10 | $2.50 / $4 | $0.20 | — |
 | Haiku 5.5 (prompt ≤ 100K) | $0.10 | $0.50 | $0.125 / $0.20 | $0.01 | — |
 | Haiku 5.5 (prompt > 100K) | $0.50 | $2.50 | $0.625 / $1 | $0.05 | — |
 
 Prices per million tokens. **Fast mode** keeps the same model id, so it is detected per request from the transcript's `usage.speed` and billed at 2x on every token category, cache included. Models without fast mode (Opus 4.7 rejects it, Opus 4.6 runs it at standard price) are billed at standard rates. **Haiku 5.5** is priced by prompt length: a request whose prompt (input + cache reads + cache writes) is over 100,000 tokens is billed entirely at the higher row, output included. A model missing from the table still appears in the breakdown, marked as not yet priced, rather than disappearing.
+
+For **Opus 5.6**, the fast estimate uses Anthropic's published rate for [Anthropic-managed Google Cloud](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing). Availability and pricing vary by platform.
 
 **Kimi K3.1 Pro** (`kimi-k3.1-pro`) is priced at Moonshot's published rate of $2 / $10 per 1M in/out (cache hit $0.20), and `kimi-k3.1-pro-highspeed` at $4 / $20 (cache hit $0.20), flat across the 1M context ([kimi.ai pricing](https://www.kimi.ai/resources/kimi-k3-1-pro-pricing), verified 2026-10-25).
 

@@ -388,6 +388,22 @@ struct CostTests {
         #expect(m?.longContextOutputMultiplier == 2.0)
     }
 
+    @Test("Opus 5.6 uses its own rates for API, dotted and suffixed IDs",
+          arguments: ["claude-opus-5-6", "claude-opus-5.6", "claude-opus-5-6-high"])
+    func lookup_opus56(_ id: String) throws {
+        let rate = try #require(PricingTable.lookup(id, table: PricingTable.anthropic))
+        #expect(rate == ModelPricing(input: 4, output: 20, cacheRead: 0.2,
+                                     cacheCreate: 5, cacheCreate1h: 8, fastModeMultiplier: 2))
+    }
+
+    @Test("Sonnet 5.6 uses its own rates for API, dotted and suffixed IDs",
+          arguments: ["claude-sonnet-5-6", "claude-sonnet-5.6", "claude-sonnet-5-6-20261221"])
+    func lookup_sonnet56(_ id: String) throws {
+        let rate = try #require(PricingTable.lookup(id, table: PricingTable.anthropic))
+        #expect(rate == ModelPricing(input: 2, output: 10, cacheRead: 0.1,
+                                     cacheCreate: 2.5, cacheCreate1h: 4))
+    }
+
     @Test("Opus 5.5 has its own $4/$20 tier, not the Opus 5 prices")
     func lookup_opus55() {
         let hyphenated = PricingTable.lookup("claude-opus-5-5", table: PricingTable.anthropic)
@@ -579,9 +595,10 @@ struct CostEstimateTests {
         #expect(a != c)
     }
 
-    @Test("fast mode doubles every category on Opus 5.5, cache included")
-    func fast_mode_opus55_doubles_all_categories() throws {
-        let pricing = try #require(PricingTable.lookup("claude-opus-5-5", table: PricingTable.anthropic))
+    @Test("fast mode doubles every category on Opus 5.5 and 5.6, cache included",
+          arguments: ["claude-opus-5-5", "claude-opus-5-6"])
+    func fast_mode_opus_doubles_all_categories(_ id: String) throws {
+        let pricing = try #require(PricingTable.lookup(id, table: PricingTable.anthropic))
         let standard = ModelUsage(inputTokens: 1_000_000, outputTokens: 1_000_000,
                                   cacheReadTokens: 1_000_000, cacheCreateTokens: 1_000_000,
                                   cacheCreate1hTokens: 1_000_000)
@@ -610,7 +627,8 @@ struct CostEstimateTests {
 
     @Test("models without fast mode bill a fast-tagged request at standard rates")
     func fast_mode_absent_is_standard() throws {
-        for id in ["claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-4-5"] {
+        for id in ["claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5-6", "claude-sonnet-5-5",
+                   "claude-sonnet-5", "claude-haiku-4-5"] {
             let pricing = try #require(PricingTable.lookup(id, table: PricingTable.anthropic))
             expectTrue(pricing.fastModeMultiplier == nil)
             let plain = ModelUsage(inputTokens: 1_000, outputTokens: 1_000)
