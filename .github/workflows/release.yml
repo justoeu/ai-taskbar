@@ -199,7 +199,7 @@ jobs:
         # this job runs with repository secrets, so whoever can move that
         # tag could otherwise ship new code straight into a privileged
         # step. Update deliberately, re-reading the diff.
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: AI Taskbar ${{ steps.version.outputs.tag }}
